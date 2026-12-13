@@ -25,12 +25,19 @@ whole, not any single skill.
   a repository with no root `src`, which is the Next.js monorepo layout.
 - Re-copy `check-pii-channels.sh`, `check-io-deadlines.sh` and `check-data-lifecycle.sh`. With them, the
   guards also read each `packages/<app>/src`, so a monorepo may find violations that went unseen.
+- Re-copy `check-host.py`. `--apply` now prints the writes and makes none; `--apply --yes` makes them.
 - Next.js: copy `check-commit-messages.sh` to `scripts/` and re-apply the commit messages step of
   `ci-next.yml`, which now calls it with commitlint as the validator.
 - Next.js: re-apply the bundle budget step of `ci-next.yml`. With it, a repository with no
   `packages/*/out` after the build fails CI: move a root package under `packages/<app>`.
 
 ### Security
+- `check-host.py --apply` changed the GitHub configuration with an admin token in one step, so the
+  owner approved a description, not the writes (skills.sh, Snyk W013, MEDIUM, scored low risk 0.10).
+  `--apply` now reads the host and prints each write it would make, only the settings that differ, and
+  makes none. `--apply --yes` makes them. The skills tell the agent to show the owner that plan and to
+  run `--apply --yes` only on their yes. The selftest proves the plan writes nothing, and it fails on a
+  version that writes during the plan.
 - The Next.js template and its smoke test pinned `next` 16.4.2, which seven moderate advisories cover
   (`>=16.0.0 <=16.4.4`: cache disclosure and poisoning, an HttpOnly cookie exposure on the Edge runtime,
   an SVG bypass in image optimization). `next build` now stops on such a version. The pin moves to
