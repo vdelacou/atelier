@@ -1,16 +1,26 @@
-# Plan: the report's follow-ups, O1, O2 and the Next.js advisory (2026-12-13)
+# Plan: the six improvements and the Snyk W013 finding (2026-12-13)
 
-PR #25 landed D1-D3 (main 39c83a5). The owner approved the rest: O1 (the Next.js bundle budget
-passes when it checked nothing), O2 (a private repo on GitHub Free gets two red watchdog runs before
-`--apply`), and the local `next build` stop: 16.4.2 sits in seven moderate advisories (<=16.4.4).
+PRs #25 and #26 landed the field report (main e3f7bdd). The owner asked for all six follow-ups and a
+read of the skills.sh Snyk finding (W013 MEDIUM, scored low 0.10 by Snyk itself: `check-host.py
+--apply` changes the GitHub configuration with an admin token).
+
+The pipefail sweep found a defect of D1's class: `check-pii-channels.sh --all` exits 1 with no message
+when there is no `src` (the documented Next.js layout, packages/<app>/src), so `check-disciplines.sh
+--all` fails CI silently. And the guards read only the root `src`, so a monorepo is unguarded.
 
 ## Steps and definition of done
 
-1. [x] Next pin: 16.4.2 to the latest 16.x in the smoke fixture and nextjs-monorepo.md.
-   DoD: no advisory on the new version; Next smoke `next build` green locally.
-2. [x] O1: the bundle step fails when it checked zero exports, the message names the layout.
-   DoD: the Next smoke runs the step's own text, red with no export, green with one; red on the old step.
-3. [x] O2: atelier-greenfield asks visibility and plan before the first commit; a private repo on
-   GitHub Free opts out in branches.yml then; `--apply` right after the first push. DoD: frontmatter
-   and em-dash gates green; workflow.md agrees.
-4. [x] Changelog, fast gates, both smokes; ask the owner about committing.
+1. [x] pii-channels on an absent src: pass, as the other guards do. A smoke case runs every --all
+   guard in a repo with no src. DoD: red on the old guard, green on the fix, Bun smoke green.
+2. [x] One range path for the commit-message gate: ci-next.yml writes a commitlint wrapper and calls
+   `check-commit-messages.sh` through its existing `COMMIT_MSG_HOOK`. DoD: the Next smoke runs the
+   step on a root commit and on a range; check-workflow-assets green; Next smoke green.
+3. [x] Advisory probe: a script that asks the npm advisory database about every exact pin in the
+   Next.js template, with --selftest on a stubbed answer, weekly in canary.yml. DoD: selftest red and
+   green; a live run clean on 16.5.1 and red on 16.4.2.
+4. [x] Java smoke: cache ~/.m2 keyed on the canonical pom (java-quarkus.md). DoD: ci.yml parses.
+5. [x] Hooks path: a SessionStart hook in this repo's .claude/settings.json warns when core.hooksPath
+   is not .githooks. DoD: the hook prints on an unset path and nothing on a set one.
+6. [x] Changelog, lesson, fast gates, smokes; ask the owner about commits.
+7. [ ] Owner decisions, not done here: tier 1 for the doctrine edits, tier 2 and the 2.9.0 tag;
+   the monorepo guard roots (packages/*/src); a plan-first `--apply` for W013.
