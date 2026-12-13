@@ -46,6 +46,9 @@ whole, not any single skill.
   range logic, with commitlint as its validator. The two variants share one tested range path. The
   Next.js smoke test runs the step's own text on a root commit, a pushed range, and a commit with no
   Conventional type.
+- A weekly canary job, `pinned-advisories`, asks the npm advisory database about every exact pin in
+  the templates and fails when one sits inside an advisory (`scripts/check-pin-advisories.py`, with an
+  offline `--selftest` in CI).
 - atelier-greenfield asks whether the repository is private and which GitHub plan the account has
   before the first commit. A private repository on GitHub Free gets `HOST_RULESET: unavailable` in that
   commit, and `check-host.py --apply` runs right after the first push, so its first watchdog runs are

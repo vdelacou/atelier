@@ -95,12 +95,13 @@ tree. What binds work HERE is the authoring and process discipline below.
   identity gates, the three smoke tests, each on Linux and on Windows in Git Bash, two
   grader-selftest jobs (conformance with the selector,
   the judge and the eval preflight; review with distill and the reply probe), matrix drift with the citation,
-  workflow-asset, staleness and host-check selftests, then a read of this repository's own host
+  workflow-asset, staleness, host-check, isolation-guard and pin-advisory selftests, then a read of this repository's own host
   through the job's read-only token); `land.yml` runs from `main` after `ci` succeeds on a pull request and
   rebase-merges it (`skills/atelier/assets/land-on-green.sh`, refusing a head behind `main`); `canary.yml` weekly-probes
   three deliberate toolchain concessions (whether the TypeScript aliases can go, whether the three
   disabled sonarjs rules can go back on, and whether Oxlint can replace ESLint with every function
-  kept, `scripts/oxlint-parity-probe.sh`).
+  kept, `scripts/oxlint-parity-probe.sh`), none of which blocks, and fails on purpose when an exact pin in the templates
+  sits inside an npm advisory (`scripts/check-pin-advisories.py`).
 
 ## Process
 - **Plan-first**: before multi-step work, write the plan and a per-step definition of done to
