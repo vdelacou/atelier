@@ -18,6 +18,8 @@ whole, not any single skill.
   than 10 files unchanged fails the size gate in the hook and in CI.
 - Where tenants exist, re-copy `check-isolation-tests.sh`. Without it, `--all` in CI fails every route
   of a TypeScript repository, and any route with two tests named for it, however correct.
+- Next.js: re-apply the commit messages step of `ci-next.yml`. Without it, the first push of a new
+  repository fails CI.
 
 ### Security
 - 2.8.0's `land` job ran inside the CI workflow on `pull_request`, checked out the pull request and ran
@@ -40,6 +42,10 @@ whole, not any single skill.
   loop died on SIGPIPE. Now the guard collects the matches into a variable. A new `--selftest` holds
   both modes to the report's cases plus a Java resource with two tests. It runs in CI and in the Bun
   smoke test, and it fails on the old guard.
+- `ci-next.yml` linted the commit messages from `HEAD~1` when the push had no left side, so the first
+  push of a new repository failed with `unknown revision`. Now the step lints the root commit's message
+  alone. The Next.js smoke test runs the step's own text on a one-commit repository, with a stub
+  `bunx` that fails on an unresolved revision, as commitlint does.
 - `mutate:changed` failed each changed file that holds only types (found 2026-11-03 in a consumer CI
   run). Stryker writes no entry in its report for a file with no mutant, and `check-mutation-score.ts`
   failed by name each scoped file that the report lacks. Now the gate reads the source of an absent

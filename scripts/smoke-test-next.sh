@@ -211,6 +211,30 @@ expect_ok "ci-next.yml re-checks the commit messages with commitlint over the ra
 expect_ok "ci-next.yml runs the commit-size range gate and gate 2" bash -c 'grep -q "check-commit-range.sh" .github/workflows/ci.yml && grep -q "check-package-json.sh" .github/workflows/ci.yml'
 expect_ok "ci-next.yml installs on a frozen lockfile and runs test, lint, typecheck, build for every workspace" bash -c 'grep -q "bun install --frozen-lockfile" .github/workflows/ci.yml && grep -q "filter .\*. test" .github/workflows/ci.yml && grep -q "filter .\*. build" .github/workflows/ci.yml'
 expect_ok "ci-next.yml enforces the bundle budget on each export" grep -q "check-bundle-size.sh" .github/workflows/ci.yml
+# The commit-message step fell back to HEAD~1, which a root commit lacks, so the first push of
+# every new repository failed CI (the 2026-12-13 report). Run the step's own text on a one-commit
+# repo, GitHub's all-zero before SHA, a stub bunx: it must pass and hand commitlint the message.
+commit_step_on_root_commit() { # $1 workflow
+  local d step
+  d=$(mktemp -d "${TMPDIR:-/tmp}/atelier-root-commit.XXXXXX")
+  step=$(awk '/- name: commit messages/{f=1; next} f && /- name:/{exit} f && !/run: \|/' "$1" | sed 's/^          //')
+  mkdir -p "$d/bin" "$d/repo"
+  # the stub fails on a --from that does not resolve, as commitlint does (unknown revision)
+  cat > "$d/bin/bunx" <<STUB
+#!/usr/bin/env bash
+printf '%s\n' "\$*" > "$d/args"
+while [ \$# -gt 0 ]; do [ "\$1" = --from ] && { git rev-parse --quiet --verify "\$2^{commit}" >/dev/null || exit 1; }; shift; done
+cat > "$d/stdin"
+STUB
+  chmod +x "$d/bin/bunx"
+  (cd "$d/repo" && git init -q . && git config user.email t@e.st && git config user.name t \
+    && git commit -q --allow-empty -m "chore: first commit" \
+    && env -u GITHUB_BASE_REF GITHUB_EVENT_BEFORE=0000000000000000000000000000000000000000 \
+      PATH="$d/bin:$PATH" bash -e -c "$step" </dev/null) \
+    && grep -q -- "commitlint --verbose" "$d/args" && grep -q "chore: first commit" "$d/stdin"
+  local rc=$?; rm -rf "$d"; return "$rc"
+}
+expect_ok "ci-next.yml lints the root commit's message on a new repository's first push" commit_step_on_root_commit .github/workflows/ci.yml
 
 cat > app/globals.css <<'EOF'
 @import 'tailwindcss';
