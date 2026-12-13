@@ -23,6 +23,8 @@ whole, not any single skill.
 - Next.js: move `next` and `eslint-config-next` from 16.4.2 to 16.5.1.
 - Re-copy `check-pii-channels.sh`. Without it, `check-disciplines.sh --all` fails CI with no message in
   a repository with no root `src`, which is the Next.js monorepo layout.
+- Next.js: copy `check-commit-messages.sh` to `scripts/` and re-apply the commit messages step of
+  `ci-next.yml`, which now calls it with commitlint as the validator.
 - Next.js: re-apply the bundle budget step of `ci-next.yml`. With it, a repository with no
   `packages/*/out` after the build fails CI: move a root package under `packages/<app>`.
 
@@ -40,6 +42,10 @@ whole, not any single skill.
   a checkout of another ref, and a land job without CI's success in its condition.
 
 ### Changed
+- The commit messages step of `ci-next.yml` now runs `check-commit-messages.sh`, the Bun variant's
+  range logic, with commitlint as its validator. The two variants share one tested range path. The
+  Next.js smoke test runs the step's own text on a root commit, a pushed range, and a commit with no
+  Conventional type.
 - atelier-greenfield asks whether the repository is private and which GitHub plan the account has
   before the first commit. A private repository on GitHub Free gets `HOST_RULESET: unavailable` in that
   commit, and `check-host.py --apply` runs right after the first push, so its first watchdog runs are
