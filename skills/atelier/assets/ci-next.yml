@@ -46,10 +46,17 @@ jobs:
             from="origin/${GITHUB_BASE_REF}"
           elif [ -n "${GITHUB_EVENT_BEFORE:-}" ] && [ "$GITHUB_EVENT_BEFORE" != "0000000000000000000000000000000000000000" ]; then
             from="$GITHUB_EVENT_BEFORE"
-          else
+          elif git rev-parse --quiet --verify 'HEAD~1^{commit}' >/dev/null; then
             from="HEAD~1"
+          else
+            from=""
           fi
-          bunx --yes commitlint --from "$from" --to HEAD --verbose
+          if [ -n "$from" ]; then
+            bunx --yes commitlint --from "$from" --to HEAD --verbose
+          else
+            # the first push of a new repository: the root commit has no parent, lint its message alone
+            git log -1 --format=%B HEAD | bunx --yes commitlint --verbose
+          fi
       - name: commit size per commit in the range (gate 1 / canon 8.1)
         run: bash scripts/check-commit-range.sh
       - name: package.json (rules 5 and 19, no latest, no foreign lockfile, no node or npm in scripts)
