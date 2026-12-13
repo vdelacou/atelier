@@ -235,6 +235,21 @@ STUB
   local rc=$?; rm -rf "$d"; return "$rc"
 }
 expect_ok "ci-next.yml lints the root commit's message on a new repository's first push" commit_step_on_root_commit .github/workflows/ci.yml
+# The bundle step skipped a missing export and passed with nothing checked, so a root package or
+# a build that wrote no out/ went unbudgeted (O1 of the 2026-12-13 report). Run the step's own
+# text with a stub check-bundle-size.sh: red with no packages/*/out, green with one.
+bundle_step_with() { # $1 workflow, $2 = 1 to create packages/app/out
+  local d step rc=0
+  d=$(mktemp -d "${TMPDIR:-/tmp}/atelier-bundle-step.XXXXXX")
+  step=$(awk '/- name: bundle budget per exported package/{f=1; next} f && /- name:/{exit} f && !/run: \|/' "$1" | sed 's/^          //')
+  mkdir -p "$d/scripts" "$d/packages/app"
+  printf '#!/usr/bin/env bash\nexit 0\n' > "$d/scripts/check-bundle-size.sh"
+  [ "$2" = 1 ] && mkdir -p "$d/packages/app/out"
+  (cd "$d" && bash -e -c "$step" </dev/null) || rc=$?
+  rm -rf "$d"; return "$rc"
+}
+expect_err "ci-next.yml fails the bundle budget when no export was checked" bundle_step_with .github/workflows/ci.yml 0
+expect_ok "ci-next.yml passes the bundle budget on an exported package" bundle_step_with .github/workflows/ci.yml 1
 
 cat > app/globals.css <<'EOF'
 @import 'tailwindcss';
