@@ -125,6 +125,13 @@ jobs:
           java-version: '21'
           # no `cache: maven`, it requires a pom.xml in the repo, and this
           # repo's pom is generated at runtime by the smoke test
+      # The pom comes from java-quarkus.md, so its text keys the cache: a run that downloads the
+      # whole Maven world met a 429 from Maven Central on 2026-12-13 and failed every Maven step.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: m2-${{ runner.os }}-${{ hashFiles('skills/atelier/references/java-quarkus.md') }}
+          restore-keys: m2-${{ runner.os }}-
       # The smoke test calls python3; a Windows image that ships python.exe alone gets a copy
       # (windows-latest of 2026-10-09 already carries python3.exe, and cp onto it fails).
       - name: python3 on PATH (Windows)
