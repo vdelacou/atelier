@@ -38,6 +38,10 @@ whole, not any single skill.
   a checkout of another ref, and a land job without CI's success in its condition.
 
 ### Changed
+- atelier-greenfield asks whether the repository is private and which GitHub plan the account has
+  before the first commit. A private repository on GitHub Free gets `HOST_RULESET: unavailable` in that
+  commit, and `check-host.py --apply` runs right after the first push, so its first watchdog runs are
+  green (O2 of the 2026-12-13 report).
 - The Bun template's `eslint-plugin-unicorn` range moves from `^76.0.0` to `^79.0.0`, the version the
   smoke test installs and the 2.8.0 config already handles.
 
