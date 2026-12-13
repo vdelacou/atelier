@@ -1,7 +1,8 @@
 name: toolchain-canary
 
-# Three weekly probes of deliberate toolchain concessions. None blocks
-# anything; check the Actions page (or the badge) when curious.
+# Weekly probes. The first three read deliberate toolchain concessions and
+# never block; check the Actions page (or the badge) when curious. The fourth
+# fails on purpose.
 #
 # 1. The Bun smoke test installs TypeScript as two aliases: `typescript` is the
 #    6.0 API (@typescript/typescript6) that typescript-eslint and eslint-plugin-sonarjs
@@ -21,6 +22,11 @@ name: toolchain-canary
 #    fixture but two, it has no noInlineConfig (rule 15) and its JS plugins
 #    get no type information (the typed sonarjs rules). oxlint-parity-probe
 #    reads both gaps and says when a switch could keep every function.
+# 4. pinned-advisories is the one probe that fails: the templates pin next,
+#    react and eslint-config-next exactly, and an exact pin never takes a
+#    patch on install. next 16.4.2 sat in seven advisories until next build
+#    refused to run (2026-12-13). The job asks the npm advisory database about
+#    every exact pin and goes red, so a scheduled run mails the owner.
 
 on:
   schedule:
@@ -73,3 +79,11 @@ jobs:
       # the probe itself broke (see the script's header).
       - name: read the two gaps that keep the standard on ESLint
         run: bash scripts/oxlint-parity-probe.sh
+
+  pinned-advisories:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: no exact pin in the templates sits inside an npm advisory
+        run: python3 scripts/check-pin-advisories.py
