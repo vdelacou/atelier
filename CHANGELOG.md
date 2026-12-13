@@ -21,6 +21,8 @@ whole, not any single skill.
 - Next.js: re-apply the commit messages step of `ci-next.yml`. Without it, the first push of a new
   repository fails CI.
 - Next.js: move `next` and `eslint-config-next` from 16.4.2 to 16.5.1.
+- Next.js: re-apply the bundle budget step of `ci-next.yml`. With it, a repository with no
+  `packages/*/out` after the build fails CI: move a root package under `packages/<app>`.
 
 ### Security
 - The Next.js template and its smoke test pinned `next` 16.4.2, which seven moderate advisories cover
@@ -40,6 +42,10 @@ whole, not any single skill.
   smoke test installs and the 2.8.0 config already handles.
 
 ### Fixed
+- The bundle budget step of `ci-next.yml` skipped a missing `packages/*/out` and passed with nothing
+  checked, so a root package or a build that wrote no export went unbudgeted (O1 of the 2026-12-13
+  report). The step now fails when it checked no export folder. The Next.js smoke test runs the step's
+  own text, red with no export and green with one.
 - `check-isolation-tests.sh` failed correct repositories under `pipefail` (a field report from two new
   repositories, 2026-12-13). In `--all` mode, the `find` on an absent `src/test` (every TypeScript
   repository) exited 1 and failed the pipeline that had found the test. Every route with two or more

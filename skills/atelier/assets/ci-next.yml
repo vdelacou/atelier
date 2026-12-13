@@ -88,7 +88,11 @@ jobs:
         run: bash scripts/check-docs.sh
       - name: bundle budget per exported package (canon 17.7)
         run: |
+          # a budget that checked nothing is a silent gate: no export folder fails the step
+          checked=0
           for out in packages/*/out; do
             [ -d "$out" ] || continue
             bash scripts/check-bundle-size.sh "$out"
+            checked=$((checked + 1))
           done
+          [ "$checked" -gt 0 ] || { echo "bundle budget: no packages/*/out after the build, so nothing was checked (the layout is packages/<app>, references/nextjs-monorepo.md)" >&2; exit 1; }
