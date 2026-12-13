@@ -943,6 +943,15 @@ mkdir -p src/routes
 printf 'export const listInvoices = (): number => 1;\n' > src/routes/invoices.ts
 expect_err "isolation guard --all audits the configured route globs" bash scripts/iso-routes.sh --all
 rm -rf src/routes scripts/iso-routes.sh
+# --all failed a correct TypeScript repo (no src/test) and any route with two tests named for it,
+# both under pipefail (the 2026-12-13 report); the selftest holds both modes to the report's cases.
+mkdir -p src/infra/http
+printf 'export const route = (orgId: string): string => orgId;\n' > src/infra/http/invoices.ts
+printf 'import { test, expect } from "bun:test";\ntest("cross-tenant read is not_found", () => { expect(404).toBe(404); });\n' > src/infra/http/invoices.test.ts
+printf 'import { test, expect } from "bun:test";\ntest("cross-tenant delete is not_found", () => { expect(404).toBe(404); });\n' > src/infra/http/invoices-delete.test.ts
+expect_ok "isolation guard --all passes a route with two 404 tests and no src/test" bash scripts/check-isolation-tests.sh --all
+rm -rf src/infra/http
+expect_ok "isolation guard selftest (both modes, the 2026-12-13 cases)" bash scripts/check-isolation-tests.sh --selftest
 
 echo "== docs-check (canon 12.1): the README Verify block runs repo entry points, and nothing else =="
 # Since 2026-09-26 the Verify block is never shell: a line runs only when it names an

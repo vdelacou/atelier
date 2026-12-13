@@ -16,6 +16,8 @@ whole, not any single skill.
   holds only types.
 - Re-copy `check-commit-size.sh` and `check-commit-range.sh`. Without them, a commit that moves more
   than 10 files unchanged fails the size gate in the hook and in CI.
+- Where tenants exist, re-copy `check-isolation-tests.sh`. Without it, `--all` in CI fails every route
+  of a TypeScript repository, and any route with two tests named for it, however correct.
 
 ### Security
 - 2.8.0's `land` job ran inside the CI workflow on `pull_request`, checked out the pull request and ran
@@ -31,6 +33,13 @@ whole, not any single skill.
   smoke test installs and the 2.8.0 config already handles.
 
 ### Fixed
+- `check-isolation-tests.sh` failed correct repositories under `pipefail` (a field report from two new
+  repositories, 2026-12-13). In `--all` mode, the `find` on an absent `src/test` (every TypeScript
+  repository) exited 1 and failed the pipeline that had found the test. Every route with two or more
+  tests named for it also failed, in both modes: `grep -q` closed the pipe at the first match and the
+  loop died on SIGPIPE. Now the guard collects the matches into a variable. A new `--selftest` holds
+  both modes to the report's cases plus a Java resource with two tests. It runs in CI and in the Bun
+  smoke test, and it fails on the old guard.
 - `mutate:changed` failed each changed file that holds only types (found 2026-11-03 in a consumer CI
   run). Stryker writes no entry in its report for a file with no mutant, and `check-mutation-score.ts`
   failed by name each scoped file that the report lacks. Now the gate reads the source of an absent

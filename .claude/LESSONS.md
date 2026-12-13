@@ -2,6 +2,12 @@
 
 Journal of mistakes, decisions, and gotchas for this repo, newest first. Append-only between compaction passes: supersede a decision with a newer `[decision]`; only an approved compaction pass rewrites or retires entries, into `.claude/lessons.archive.md`. Format and triggers: `skills/atelier/references/lessons.md`.
 
+## [gotcha] 2026-12-13 | under pipefail, a pipeline that ends in grep -q, or reads an absent folder, can fail after it found the match
+
+A field report from two new repositories: `check-isolation-tests.sh --all` failed every correct TypeScript route, because `find src/test` on an absent folder exits 1 and `pipefail` turns that into the pipeline's status, and it failed any route with two matching tests, because `grep -q` exits at the first line and the writer dies on SIGPIPE (141). The smoke tests ran the guard in staged mode only, where the second search hid the first defect, and always with one test, so neither was ever seen. The same report found `ci-next.yml` linting from `HEAD~1` on a root commit.
+
+Rule for next time: in a `set -o pipefail` script, collect matches into a variable and test it with `[ -n ]`, put `|| true` after a command that fails for a normal reason, and give each gate a green case in the mode CI runs, with more than one match, on a tree without the other variant's folders.
+
 ## [mistake] 2026-10-25 | a job with a write token ran the pull request's own code
 
 2.8.0's `land` job lived in the CI workflow on `pull_request`, checked out the pull request and ran its copy of `land-on-green.sh` with `contents: write`; the PR description even called that acceptable because a same-repository author can already push. Socket flagged it on both shipped CI files within a day of the release, and it was right: the merge job is the one place a pull request must not reach. The fix moved landing to `land.yml` on `workflow_run`, which runs the default branch's file and checkout, and `check-workflow-assets.sh` now fails the old shape.

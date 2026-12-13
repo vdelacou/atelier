@@ -213,6 +213,9 @@ jobs:
       # drift and pass here; a setting GitHub stops showing such a token is exit 2 and fails.
       - run: python3 skills/atelier/assets/check-host.py --selftest
       - run: bash skills/atelier/assets/land-on-green.sh --selftest
+      # rule 28's guard in both modes: --all in a TypeScript repo and several tests for one route
+      # failed a correct repo under pipefail until 2026-12-13.
+      - run: bash skills/atelier/assets/check-isolation-tests.sh --selftest
       - name: check-host.py reads this repository's host with a read-only token
         env:
           GH_TOKEN: ${{ github.token }}
