@@ -23,6 +23,8 @@ whole, not any single skill.
 - Next.js: move `next` and `eslint-config-next` from 16.4.2 to 16.5.1.
 - Re-copy `check-pii-channels.sh`. Without it, `check-disciplines.sh --all` fails CI with no message in
   a repository with no root `src`, which is the Next.js monorepo layout.
+- Re-copy `check-pii-channels.sh`, `check-io-deadlines.sh` and `check-data-lifecycle.sh`. With them, the
+  guards also read each `packages/<app>/src`, so a monorepo may find violations that went unseen.
 - Next.js: copy `check-commit-messages.sh` to `scripts/` and re-apply the commit messages step of
   `ci-next.yml`, which now calls it with commitlint as the validator.
 - Next.js: re-apply the bundle budget step of `ci-next.yml`. With it, a repository with no
@@ -57,6 +59,10 @@ whole, not any single skill.
   smoke test installs and the 2.8.0 config already handles.
 
 ### Fixed
+- The three discipline guards read only the root `src`, so in the documented Next.js layout
+  (`packages/<app>/src`) they checked none of the app's code, in either mode. They now read `src` and
+  each `packages/<app>/src`. The Bun smoke test plants one violation per guard in a monorepo, in each
+  mode, and each one passed the old guards.
 - `check-pii-channels.sh --all` exited 1 with no message when the repository had no `src`, or a `src`
   with only test files, because the `find` and the `grep -v` failed its pipeline under `pipefail`.
   `check-disciplines.sh --all` failed with it, so the Next.js CI failed on the documented
