@@ -525,6 +525,8 @@ Five shipped guards move the mechanical slices of the production disciplines int
 
 Since 2026-09-10 four of the five are core gates: the identity guard and, through `assets/check-disciplines.sh` (one hook step, one CI step, every guard run even after one fails), the personal-data, deadline and data-lifecycle guards, each inert in a repo without the concern and wrong in any repo with it. The isolation guard is the exception and stays opt-in **where tenants or owners exist**: it demands a cross-tenant 404 test of every new route, which is wrong for a single-user app; wire it beside the wrapper in the hook and CI when the concern exists. They are tripwires, not proofs; the discipline references keep the full review duty. The repo smoke test exercises all four so a regression in a guard fails CI here first.
 
+The three discipline guards read the root `src` and each `packages/<app>/src` (the Next.js workspace layout), in both modes; a tree with neither has nothing to check and passes. Before 2026-12-13 they read the root `src` alone, so a monorepo's code was never read.
+
 ### Never bypass with `--no-verify`
 
 `git commit --no-verify` skips every gate. It is reserved for genuine big-bang changes (initial scaffolds, generated-file updates), never for a failing check. A mass rename needs no bypass since 2026-11-03: the size gate counts a pure rename for nothing. **Justify every bypass in the commit body.** Do not normalise bypassing.

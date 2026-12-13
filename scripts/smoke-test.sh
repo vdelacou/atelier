@@ -966,6 +966,24 @@ guards_without_src() {
   rm -rf "$d"; return "$rc"
 }
 expect_ok "every --all guard passes a repo with no src (the Next.js monorepo layout)" guards_without_src
+# ...and they read packages/<app>/src: every mode read the root src alone until 2026-12-13, so a
+# monorepo's code was never guarded. One planted violation per guard, in each mode.
+guard_on_monorepo() { # $1 guard, $2 file, $3 content, $4 --all or staged
+  local d rc=0
+  d=$(mktemp -d "${TMPDIR:-/tmp}/atelier-mono.XXXXXX")
+  cp "scripts/$1.sh" "$d/"
+  (cd "$d" && git init -q . && mkdir -p "$(dirname "$2")" && printf '%s\n' "$3" > "$2" \
+    && if [ "$4" = staged ]; then git add "$2" && bash "$1.sh"; else bash "$1.sh" --all; fi) >/dev/null 2>&1 || rc=$?
+  rm -rf "$d"; return "$rc"
+}
+for mode in --all staged; do
+  expect_err "PII guard reads packages/<app>/src ($mode)" guard_on_monorepo check-pii-channels \
+    packages/app/src/lib/link.ts 'export const link = (e: string): string => `/x?email=${e}`;' "$mode"
+  expect_err "deadline guard reads packages/<app>/src/infra ($mode)" guard_on_monorepo check-io-deadlines \
+    packages/app/src/infra/client.ts 'export const get = async (u: string) => await fetch(u);' "$mode"
+  expect_err "lifecycle guard reads packages/<app>/src ($mode)" guard_on_monorepo check-data-lifecycle \
+    packages/app/src/lib/repo.ts 'export const drop = (id: string) => db.delete(users).where(id);' "$mode"
+done
 
 echo "== docs-check (canon 12.1): the README Verify block runs repo entry points, and nothing else =="
 # Since 2026-09-26 the Verify block is never shell: a line runs only when it names an
