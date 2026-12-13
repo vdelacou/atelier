@@ -6,6 +6,8 @@ Journal of mistakes, decisions, and gotchas for this repo, newest first. Append-
 
 A field report from two new repositories: `check-isolation-tests.sh --all` failed every correct TypeScript route, because `find src/test` on an absent folder exits 1 and `pipefail` turns that into the pipeline's status, and it failed any route with two matching tests, because `grep -q` exits at the first line and the writer dies on SIGPIPE (141). The smoke tests ran the guard in staged mode only, where the second search hid the first defect, and always with one test, so neither was ever seen. The same report found `ci-next.yml` linting from `HEAD~1` on a root commit.
 
+The sweep after the fix found a third instance the same day: `check-pii-channels.sh --all` died on a missing `src`, which is the Next.js monorepo's own layout, and the Next smoke fixture keeps `src` at the root, so no test ever ran the documented layout.
+
 Rule for next time: in a `set -o pipefail` script, collect matches into a variable and test it with `[ -n ]`, put `|| true` after a command that fails for a normal reason, and give each gate a green case in the mode CI runs, with more than one match, on a tree without the other variant's folders.
 
 ## [mistake] 2026-10-25 | a job with a write token ran the pull request's own code

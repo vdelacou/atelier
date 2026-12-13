@@ -33,8 +33,10 @@ MODE="${1:-staged}"
 # every source file under --all. The patterns then run in a single awk pass.
 all_lines() {
   if [ "$MODE" = "--all" ]; then
-    find src -type f \( -name '*.ts' -o -name '*.tsx' -o -name '*.java' \) 2>/dev/null \
-      | grep -v -E '\.test\.(ts|tsx)|test-helpers/|src/test/' \
+    # an absent src (the Next.js monorepo keeps its code in packages/<app>/src) is nothing to read:
+    # under pipefail the failing find exited the guard 1 with no message until 2026-12-13
+    { find src -type f \( -name '*.ts' -o -name '*.tsx' -o -name '*.java' \) 2>/dev/null || true; } \
+      | { grep -v -E '\.test\.(ts|tsx)|test-helpers/|src/test/' || true; } \
       | while IFS= read -r f; do awk -v p="$f" '{ print p ": " $0 }' "$f"; done
   else
     git diff --cached -U0 -- 'src/' \

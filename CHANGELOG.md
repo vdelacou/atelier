@@ -21,6 +21,8 @@ whole, not any single skill.
 - Next.js: re-apply the commit messages step of `ci-next.yml`. Without it, the first push of a new
   repository fails CI.
 - Next.js: move `next` and `eslint-config-next` from 16.4.2 to 16.5.1.
+- Re-copy `check-pii-channels.sh`. Without it, `check-disciplines.sh --all` fails CI with no message in
+  a repository with no root `src`, which is the Next.js monorepo layout.
 - Next.js: re-apply the bundle budget step of `ci-next.yml`. With it, a repository with no
   `packages/*/out` after the build fails CI: move a root package under `packages/<app>`.
 
@@ -46,6 +48,12 @@ whole, not any single skill.
   smoke test installs and the 2.8.0 config already handles.
 
 ### Fixed
+- `check-pii-channels.sh --all` exited 1 with no message when the repository had no `src`, or a `src`
+  with only test files, because the `find` and the `grep -v` failed its pipeline under `pipefail`.
+  `check-disciplines.sh --all` failed with it, so the Next.js CI failed on the documented
+  `packages/<app>` layout. The guard now reads an absent `src` as nothing to check. The Bun smoke test
+  runs every `--all` guard in a repository with no `src`, which fails on the old guard. A sweep of the
+  other assets for the same pattern found nothing else.
 - The bundle budget step of `ci-next.yml` skipped a missing `packages/*/out` and passed with nothing
   checked, so a root package or a build that wrote no export went unbudgeted (O1 of the 2026-12-13
   report). The step now fails when it checked no export folder. The Next.js smoke test runs the step's

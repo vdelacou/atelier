@@ -952,6 +952,20 @@ printf 'import { test, expect } from "bun:test";\ntest("cross-tenant delete is n
 expect_ok "isolation guard --all passes a route with two 404 tests and no src/test" bash scripts/check-isolation-tests.sh --all
 rm -rf src/infra/http
 expect_ok "isolation guard selftest (both modes, the 2026-12-13 cases)" bash scripts/check-isolation-tests.sh --selftest
+# Every --all guard in a repo with no src (the Next.js monorepo layout): check-pii-channels.sh
+# exited 1 with no message there until 2026-12-13, and failed check-disciplines.sh in CI with it.
+guards_without_src() {
+  local d g rc=0
+  d=$(mktemp -d "${TMPDIR:-/tmp}/atelier-no-src.XXXXXX")
+  cp scripts/check-pii-channels.sh scripts/check-io-deadlines.sh scripts/check-data-lifecycle.sh \
+     scripts/check-isolation-tests.sh scripts/check-disciplines.sh "$d/"
+  (cd "$d" && git init -q . && mkdir -p packages/app/src \
+    && for g in check-pii-channels check-io-deadlines check-data-lifecycle check-isolation-tests check-disciplines; do
+         bash "$g.sh" --all >/dev/null 2>&1 || { echo "    $g.sh --all failed with no src" >&2; exit 1; }
+       done) || rc=1
+  rm -rf "$d"; return "$rc"
+}
+expect_ok "every --all guard passes a repo with no src (the Next.js monorepo layout)" guards_without_src
 
 echo "== docs-check (canon 12.1): the README Verify block runs repo entry points, and nothing else =="
 # Since 2026-09-26 the Verify block is never shell: a line runs only when it names an
