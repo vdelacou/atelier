@@ -20,8 +20,13 @@ whole, not any single skill.
   of a TypeScript repository, and any route with two tests named for it, however correct.
 - Next.js: re-apply the commit messages step of `ci-next.yml`. Without it, the first push of a new
   repository fails CI.
+- Next.js: move `next` and `eslint-config-next` from 16.4.2 to 16.5.1.
 
 ### Security
+- The Next.js template and its smoke test pinned `next` 16.4.2, which seven moderate advisories cover
+  (`>=16.0.0 <=16.4.4`: cache disclosure and poisoning, an HttpOnly cookie exposure on the Edge runtime,
+  an SVG bypass in image optimization). `next build` now stops on such a version. The pin moves to
+  16.5.1, with `eslint-config-next` beside it.
 - 2.8.0's `land` job ran inside the CI workflow on `pull_request`, checked out the pull request and ran
   that revision's `land-on-green.sh` with a write token, so a same-repository pull request that edited
   the script ran its own code with that token (Socket, MEDIUM, on `ci.yml` and `ci-java.yml`). Landing
