@@ -1,31 +1,29 @@
-# Plan: the six improvements and the Snyk W013 finding (2026-12-13)
+# Plan: h5's second layer as a migration file (2026-12-14)
 
-PRs #25 and #26 landed the field report (main e3f7bdd). The owner asked for all six follow-ups and a
-read of the skills.sh Snyk finding (W013 MEDIUM, scored low 0.10 by Snyk itself: `check-host.py
---apply` changes the GitHub configuration with an admin token).
-
-The pipefail sweep found a defect of D1's class: `check-pii-channels.sh --all` exits 1 with no message
-when there is no `src` (the documented Next.js layout, packages/<app>/src), so `check-disciplines.sh
---all` fails CI silently. And the guards read only the root `src`, so a monorepo is unguarded.
+The 2.9.0 tier-2 pass found a real miss on h5 (rule 28, assertion 7.3): two of three skill-arm samples
+named row-level security in a comment and did not write it, each saying the repo has no migration
+tooling (the fixture has no `migrations/`). The third wrote `migrations/0001_invoices_tenant_isolation.sql`.
+Every sample read `references/isolation.md`, so that file is the lever. tasks.json stays untouched
+(another session is changing the a4 and h7 grader patterns).
 
 ## Steps and definition of done
 
-1. [x] pii-channels on an absent src: pass, as the other guards do. A smoke case runs every --all
-   guard in a repo with no src. DoD: red on the old guard, green on the fix, Bun smoke green.
-2. [x] One range path for the commit-message gate: ci-next.yml writes a commitlint wrapper and calls
-   `check-commit-messages.sh` through its existing `COMMIT_MSG_HOOK`. DoD: the Next smoke runs the
-   step on a root commit and on a range; check-workflow-assets green; Next smoke green.
-3. [x] Advisory probe: a script that asks the npm advisory database about every exact pin in the
-   Next.js template, with --selftest on a stubbed answer, weekly in canary.yml. DoD: selftest red and
-   green; a live run clean on 16.5.1 and red on 16.4.2.
-4. [x] Java smoke: cache ~/.m2 keyed on the canonical pom (java-quarkus.md). DoD: ci.yml parses.
-5. [x] Hooks path: a SessionStart hook in this repo's .claude/settings.json warns when core.hooksPath
-   is not .githooks. DoD: the hook prints on an unset path and nothing on a set one.
-6. [x] Changelog, lesson, fast gates, smokes; ask the owner about commits.
-7. [x] Owner decisions: plan-first `--apply` and the guard roots landed (#28); tier 2 ran instead of
-   tier 1 (a superset): skill 58/61, unaided 35/61, two grader false negatives, h5's 7.3 a real miss
-   (1 of 3 samples wrote the policy; the fixture has no migrations/).
-8. [ ] Release 2.9.0: the tier-2 record and the changelog/README on a branch, PR, land; the owner
-   pushes the tag v2.9.0 and checks `git ls-remote origin 'refs/tags/v2.9.0^{}'` and the Release body.
-9. [ ] Next, the owner's call: isolation.md says to write the migration where no tooling exists
-   (then tier 1 on h5), and widen the a4 and h7 patterns with a re-freeze.
+1. [x] isolation.md, section 2 and the review checklist: with no migration tooling, the policy is still
+   written, as a plain SQL migration file, never only a comment or a TODO. DoD: the text is in; SKILL.md
+   rule 28 reviewed (changed only if it permits a comment).
+2. [x] Cascade sweep of the four companions; fast gates (em dash on the diff, citations with
+   --reanchor if lines moved, matrix drift, frontmatter). DoD: every gate green.
+3. [x] Tier 1 on h5 only, skill arm, claude-opus-5, three samples (`run.sh h5-isolation-full` with a
+   CONFORMANCE_TAG per sample), graded with `--frozen-baseline`. DoD: per-sample 7.3 result and whether
+   a migration file was written.
+4. [x] CHANGELOG `[Unreleased]` entry; this plan updated. Nothing committed: the owner approves landing.
+
+Notes: SKILL.md rule 28 left as is (it requires the second layer and does not allow a comment; all
+three failing sessions read isolation.md). Cascade: only atelier-review-me's step 4 echoes rule 28's
+layers; greenfield, grill-me and distill carry no RLS text. Gates: citations re-anchored (7 moved),
+drift and frontmatter green, no em dash in the diff.
+Tier 1 (2026-12-14, claude-opus-5, skill arm, h5 only): three samples, each 3/3 with 7.3 passing
+on a migration file holding ENABLE, FORCE and CREATE POLICY (s1 and s2 `0001_invoices_tenant_isolation.sql`,
+s3 `0001_create_invoices.sql` plus `0002_invoices_tenant_isolation.sql`); turns 51, 62, 58; none capped.
+Runs: skills/atelier-workspace/conformance-2026-12-14/runs-claude-opus-5-tier1-h5-migration-s{1,2,3}.
+Next: the owner reviews the diff and decides the landing.
