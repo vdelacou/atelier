@@ -6,6 +6,15 @@ whole, not any single skill.
 
 ## [Unreleased]
 
+### Changed
+
+- `references/isolation.md`: the row-level security policy ships as a file in the same change as the
+  application filter, even in a repo with no migration tooling (a plain
+  `migrations/NNNN_<table>_tenant_isolation.sql`); a comment or a TODO naming RLS is the miss, not the
+  second layer. The review checklist and atelier-review-me's rule 28 scan check for the file. The 2.9.0
+  tier-2 pass found two of three h5 samples leaving the policy as a comment, each citing the missing
+  tooling.
+
 ## [2.9.0] - 2026-12-13
 
 The field-report release. Two repositories bootstrapped with atelier-greenfield failed their first CI
