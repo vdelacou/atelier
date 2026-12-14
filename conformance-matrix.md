@@ -268,10 +268,10 @@ states that breakpoints scale up from the smallest screen; this row is now COVER
 |---|---|---|---|---|---|
 | 7.1 | Derive the tenant/owner from one trusted source | COVERED | isolation.md:9; SKILL.md:67 | rule | Owner from a verified token claim, never caller-controlled |
 | 7.2 | Defend in depth | COVERED | isolation.md:28; SKILL.md:67 | rule | App filter plus row-level security in the same transaction |
-| 7.3 | Fail closed | COVERED | isolation.md:52; SKILL.md:67 | rule | Missing owner context returns nothing, never everything or a 500 |
-| 7.4 | Shrink the blast radius | COVERED | isolation.md:69-76 | doctrine | Narrowest runtime role; NOBYPASSRLS scoped grants |
-| 7.5 | Prove isolation per endpoint | STRICTER | isolation.md:86-98; SKILL.md:67 | tripwire | Cross-tenant 404 test per endpoint plus a forged-trust-header edge test; check-isolation-tests.sh gates it, opt-in where tenants exist (the one tripwire not in check-disciplines.sh) |
-| 7.6 | Make identifiers unguessable, and never the authorization | COVERED | isolation.md:110-112 | doctrine | UUIDv7, keys internal, id is defense-in-depth never authorization |
+| 7.3 | Fail closed | COVERED | isolation.md:54; SKILL.md:67 | rule | Missing owner context returns nothing, never everything or a 500 |
+| 7.4 | Shrink the blast radius | COVERED | isolation.md:71-78 | doctrine | Narrowest runtime role; NOBYPASSRLS scoped grants |
+| 7.5 | Prove isolation per endpoint | STRICTER | isolation.md:88-100; SKILL.md:67 | tripwire | Cross-tenant 404 test per endpoint plus a forged-trust-header edge test; check-isolation-tests.sh gates it, opt-in where tenants exist (the one tripwire not in check-disciplines.sh) |
+| 7.6 | Make identifiers unguessable, and never the authorization | COVERED | isolation.md:112-114 | doctrine | UUIDv7, keys internal, id is defense-in-depth never authorization |
 | 7.7 | No service-token backdoor for bulk reads | COVERED | isolation.md; SKILL.md:67 | doctrine | Resolved Phase 2: no service-key bulk route, analytical volume served from the data platform (ties 10.14) |
 
 ### Pillar 8: Delivery should be boring
