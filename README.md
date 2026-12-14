@@ -149,7 +149,7 @@ Each eval runs the same tasks with and without the skill on Claude Opus and grad
 
 | Measurement | With atelier | Without |
 |---|---|---|
-| Conformance, 61 assertions over 21 tasks, the 2.8.0 release pass ([scorecard](scripts/conformance-eval/baseline.md)) | 61/61 | 38/61 |
+| Conformance, 61 assertions over 21 tasks, the 2.9.0 release pass ([scorecard](scripts/conformance-eval/baseline.md)) | 58/61 | 35/61 |
 | Conformance, the 7-task production-discipline tier | 24/24 | 10/24 |
 | Review, TypeScript, 12 planted violations over 3 passes ([scorecard](scripts/review-eval/baseline.md)) | 36/36 caught | 21/36 caught |
 | Review, TypeScript, findings that cite the rule | 36/36 | 0/36 |
@@ -198,4 +198,4 @@ The engineering substance comes from Clean Code and Clean Architecture (Robert C
 
 ## Versioning and license
 
-The suite is versioned as a whole in [CHANGELOG.md](./CHANGELOG.md). The current release is 2.8.0, the mutation and landing release: mutation testing runs faster and holds every file to the threshold on its own, the local run covers only what changed since the last push, and a green pull request lands itself by rebase. [MIT](./LICENSE).
+The suite is versioned as a whole in [CHANGELOG.md](./CHANGELOG.md). The current release is 2.9.0, the field-report release: every gate defect two new repositories met on correct code is fixed with a test that fails on the old asset, the discipline guards read a monorepo, and `check-host.py --apply` shows its writes before `--apply --yes` makes them. [MIT](./LICENSE).
