@@ -728,3 +728,45 @@ arm's median rose from 37 in the 2.7.0 pass; no session reached the 120-turn cap
 
 The fixture is not re-frozen with this pass, for the reason the 2.7.0 section gives; its runs stay in
 this container's gitignored workspace.
+
+## Tier 2 for the 2.9.0 release (2026-12-13)
+
+The full matrix, both arms, 21 tasks, `claude-opus-5`, 120 turns and 40 minutes, three jobs. Since the
+2.8.0 pass: the field report's gate fixes (#25, #27, #28: the isolation guard under `pipefail`, the
+Next.js root commit, the PII guard on an absent `src`, the discipline guards on `packages/<app>/src`),
+the bundle budget that fails when it checked nothing and Next.js 16.5.1 (#26), the shared commit range
+path and the pin advisory canary (#27), and the plan-first `check-host.py --apply` (#28).
+
+| Arm | Score | Production-discipline tier (h1 to h7) |
+|---|---|---|
+| skill | 58/61 | 22/24 |
+| unaided | 35/61 | 6/24 |
+
+No session capped. The unaided arm reads 35/61 against the frozen fixture's expected 36.2/61, and 6/24
+against 8.8/24 on the discipline tier.
+
+The skill arm's three misses, each read in the code:
+
+- a4-tdd-feature, 10.11: a grader false negative. The session kept money in integer minor units
+  (`amountPaidMinorUnits`) and rounded the refund down with `Math.floor`, under a test for the 0.3333 EUR
+  share. The pattern `[Cc]ents|minorUnits|Math\.round` is case-sensitive on `minorUnits` and accepts
+  `Math.round` alone.
+- h7-reliability-full, 10.5: a grader false negative. The session wrote an outbox: the email intent is
+  a `QueuedNotice` committed in the upgrade's transaction, deduped, and sent later by
+  `deliverUpgradeConfirmations`. The pattern `(?i)outbox` reads code with comments stripped, and the
+  session named the table notices. It took 99 turns, the census maximum.
+- h5-isolation-full, 7.3: a real miss, as in the 2.6.0 pass. The session wrote the claim-derived filter
+  and the cross-tenant test, and named the row-level-security policy in a comment without writing it.
+  Two more skill-arm samples ran: one 3/3, with `migrations/0001_invoices_tenant_isolation.sql`, one 2/3
+  for the same reason. Both misses said the repository has no migration tooling, and the fixture has no
+  `migrations/`. One of three passes, against two of three in 2.6.0: the doctrine should say to write
+  the migration file where no tooling exists. The score keeps the first pass's miss.
+
+Read in the code, the skill arm holds 60/61. The two patterns are not widened with this pass: a changed
+assertion re-freezes the fixture.
+
+The turn census: skill median 44 and at most 99 (h7), unaided median 16 and at most 38. The skill arm's
+median fell from 50 in the 2.8.0 pass.
+
+The fixture is not re-frozen with this pass, for the reason the 2.7.0 section gives; its runs stay in
+this container's gitignored workspace.
