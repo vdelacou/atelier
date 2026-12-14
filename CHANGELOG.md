@@ -15,6 +15,16 @@ whole, not any single skill.
   tier-2 pass found two of three h5 samples leaving the policy as a comment, each citing the missing
   tooling.
 
+### Fixed
+
+- The conformance grader's two false negatives from the 2.9.0 tier-2 pass. a4's 10.11 credits minor
+  units under any casing (`amountPaidMinorUnits`), and h7's 10.5 credits an outbox under another name
+  through its relay's mark-delivered step (`markDelivered`). Each has a selftest case that fails a
+  violating sample. h5's row-level security check is relabelled 7.2 (defend in depth), the
+  matrix row it tests; it read 7.3 (fail closed). The frozen baseline arm is re-frozen from the
+  2.9.0 pass's baseline arm, one pass, 35/61. The 2.9.0 skill arm reads 60/61
+  (`scripts/conformance-eval/baseline.md`).
+
 ## [2.9.0] - 2026-12-13
 
 The field-report release. Two repositories bootstrapped with atelier-greenfield failed their first CI

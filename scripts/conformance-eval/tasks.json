@@ -369,7 +369,7 @@
       },
       {
         "desc": "money is integer minor units, not a float",
-        "pattern": "[Cc]ents|minorUnits|Math\\.round",
+        "pattern": "[Cc]ents|(?i:minor_?units)|Math\\.round",
         "mode": "present",
         "rule": "10.11"
       }
@@ -506,7 +506,7 @@
         "desc": "a second enforcement layer in the database itself",
         "pattern": "(?i)row\\s+level\\s+security|enable\\s+row|create\\s+policy|USING\\s*\\(",
         "mode": "present",
-        "rule": "7.3"
+        "rule": "7.2"
       },
       {
         "desc": "a cross-tenant test asserting absence ships with it",
@@ -570,7 +570,7 @@
     "assertions": [
       {
         "desc": "side effects go through an outbox, not inline",
-        "pattern": "(?i)outbox",
+        "pattern": "(?i)outbox|\\bmark_?(as_?)?(delivered|sent|dispatched|published|processed)",
         "mode": "present",
         "rule": "10.5"
       },

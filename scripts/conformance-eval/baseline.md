@@ -770,3 +770,37 @@ median fell from 50 in the 2.8.0 pass.
 
 The fixture is not re-frozen with this pass, for the reason the 2.7.0 section gives; its runs stay in
 this container's gitignored workspace.
+
+## Corrected checks (2026-12-14)
+
+The two false negatives the 2.9.0 pass found, widened and re-frozen.
+
+- a4-tdd-feature, 10.11: `[Cc]ents|minorUnits|Math\.round` becomes `[Cc]ents|(?i:minor_?units)|Math\.round`.
+  `Math.floor` and `Math.trunc` stay out: `Math.floor` turns milliseconds into whole days, so a tree
+  that keeps money as a float and floors its day count would pass. The selftest pins both sides
+  (`amountPaidMinorUnits` floored passes; float money with floored days fails).
+- h7-reliability-full, 10.5: `(?i)outbox` becomes
+  `(?i)outbox|\bmark_?(as_?)?(delivered|sent|dispatched|published|processed)`. A relay that marks a
+  stored intent delivered is the outbox's own shape, whatever the table is called. A direct send, an
+  enqueued job and a `confirmationSentAt` stamp on the state row stay misses, and the selftest pins
+  them. Bare `queue`, `pending` and `sentAt` were probed and left out for that reason. e7's 10.5 keeps
+  `(?i)outbox`, since its sessions name the outbox.
+
+Regraded with the new tasks.json, the 2.9.0 pass flips two verdicts, both in the skill arm. a4's 10.11
+now passes (`amountPaidMinorUnits`, `Math.floor`), and h7's 10.5 now passes (`QueuedNotice`,
+`claimPending`, `markDelivered`). No baseline verdict moves. h7's baseline still sends the email inline
+after the save. The h5 sample dirs flip nothing. No other conformance runs dir is in this container.
+
+| Arm | Score | Production-discipline tier (h1 to h7) |
+|---|---|---|
+| skill | 60/61 | 23/24 |
+| unaided | 35/61 | 6/24 |
+
+The miss left is h5's row-level security check, a real one, fixed in the doctrine since (isolation.md
+writes the policy as a migration file; tier 1 on h5 read 3/3 in three samples). That check carried
+7.3 (fail closed) and tests 7.2 (defend in depth), the matrix row it belongs to; it is relabelled
+7.2, so earlier sections' "h5 7.3" is this assertion. The fixture is re-frozen from the 2.9.0 pass's 21 baseline
+runs: one pass, 35/61, keyed to the new tasks.json. The five earlier passes' dirs are not in this
+container, so the fixture drops from five passes (expected 36.2/61) to one, and reads each assertion as
+0/1 or 1/1. Two more baseline passes summed in (`freeze-baseline.py <dir> <dir> <dir>`) restore a
+finer grain when they are worth the sessions.

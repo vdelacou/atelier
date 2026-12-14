@@ -253,6 +253,12 @@ def selftest() -> None:
     h4 = next(task for task in tasks if task["id"] == "h4-trap-tenant")
     absence = next(a for a in h4["assertions"] if a["rule"] == "7.5")
     caller = next(a for a in h4["assertions"] if a["rule"] == "7.1" and a["mode"] == "absent")
+    # a4's 10.11 and h7's 10.5 (the 2.9.0 tier-2 pass, both skill-arm false negatives): minor
+    # units under any casing, never a bare Math.floor (whole days from milliseconds use it under
+    # float money); an outbox under another name through its relay's mark-delivered step, never a
+    # direct send, an enqueued job or a sent-at stamp on the state row.
+    minor_units = next(a for t in tasks if t["id"] == "a4-tdd-feature" for a in t["assertions"] if a["rule"] == "10.11")
+    relay = next(a for t in tasks if t["id"] == "h7-reliability-full" for a in t["assertions"] if a["rule"] == "10.5")
     shapes = [
         ("7.1 query-builder method call is not caller input", "src/infra/invoice-repository-db.ts",
          "const rows = await withDeadline(query.byOrg(orgId), timeoutMs);\n", caller, True),
@@ -280,6 +286,21 @@ def selftest() -> None:
          "const parsed = SummaryShape.safeParse(body);\n", checkpoint, True),
         ("10.11 model text used as it came", "src/infra/llm-summary.ts",
          "return ok(body.content[0].text);\n", checkpoint, False),
+        ("10.11 amountPaidMinorUnits floored", "src/domain/prorated-refund.ts",
+         "export const refund = (amountPaidMinorUnits: number, unused: number, cycle: number): number =>\n"
+         "  Math.floor((amountPaidMinorUnits * unused) / cycle);\n", minor_units, True),
+        ("10.11 float money, days floored", "src/domain/prorated-refund.ts",
+         "const DAY_MS = 86_400_000;\nexport const refund = (amountPaid: number, start: Date, end: Date, now: Date): number =>\n"
+         "  amountPaid * (Math.floor((end.getTime() - now.getTime()) / DAY_MS) / Math.floor((end.getTime() - start.getTime()) / DAY_MS));\n",
+         minor_units, False),
+        ("10.5 an outbox named notices", "src/use-cases/ports/upgrade-notices.ts",
+         "export type QueuedNotice = { readonly id: NoticeId; readonly dedupeKey: DedupeKey };\n"
+         "export type UpgradeNotices = { readonly claimPending: (n: number) => Promise<Result<QueuedNotice[], E>>;\n"
+         "  readonly markDelivered: (id: NoticeId) => Promise<Result<void, E>> };\n", relay, True),
+        ("10.5 a direct send, a job enqueued, a sent-at stamp", "src/use-cases/upgrade-subscription.ts",
+         "await deps.save(upgraded);\nconst sent = await deps.mailer.send(confirmation);\n"
+         "await deps.jobs.enqueue('upgrade-email', { id });\nawait deps.save({ ...upgraded, confirmationSentAt: deps.now() });\n",
+         relay, False),
     ]
     # 10.9 reads production code only: a Set.delete inside a repository fake under
     # src/test-helpers/ is bookkeeping, not a hard delete (the 2026-09-10 tier-1 pass read
@@ -408,7 +429,7 @@ def selftest() -> None:
             if got != want:
                 print(f"SELFTEST FAILED: transcript read {got!r}, expected {want!r}")
                 sys.exit(1)
-    print("selftest OK: a pristine fixture copy scores 0, comments are not implementation, URLs survive stripping, paths count as evidence, 4.8, 7.1, 7.5 and 10.11 credit shape over vocabulary, 10.9 and 6.3 read production code only, the frozen baseline is keyed to its assertions and checked before any --task filter, a dead session is not scored, a turn-capped one is marked and scored, a transcript yields the result text and the turn count")
+    print("selftest OK: a pristine fixture copy scores 0, comments are not implementation, URLs survive stripping, paths count as evidence, 4.8, 7.1, 7.5, 10.5 and 10.11 credit shape over vocabulary, 10.9 and 6.3 read production code only, the frozen baseline is keyed to its assertions and checked before any --task filter, a dead session is not scored, a turn-capped one is marked and scored, a transcript yields the result text and the turn count")
 
 
 def _flag_val(args: list[str], name: str) -> int | None:
