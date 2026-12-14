@@ -22,5 +22,10 @@ when there is no `src` (the documented Next.js layout, packages/<app>/src), so `
 5. [x] Hooks path: a SessionStart hook in this repo's .claude/settings.json warns when core.hooksPath
    is not .githooks. DoD: the hook prints on an unset path and nothing on a set one.
 6. [x] Changelog, lesson, fast gates, smokes; ask the owner about commits.
-7. [ ] Owner decisions, not done here: tier 1 for the doctrine edits, tier 2 and the 2.9.0 tag;
-   the monorepo guard roots (packages/*/src); a plan-first `--apply` for W013.
+7. [x] Owner decisions: plan-first `--apply` and the guard roots landed (#28); tier 2 ran instead of
+   tier 1 (a superset): skill 58/61, unaided 35/61, two grader false negatives, h5's 7.3 a real miss
+   (1 of 3 samples wrote the policy; the fixture has no migrations/).
+8. [ ] Release 2.9.0: the tier-2 record and the changelog/README on a branch, PR, land; the owner
+   pushes the tag v2.9.0 and checks `git ls-remote origin 'refs/tags/v2.9.0^{}'` and the Release body.
+9. [ ] Next, the owner's call: isolation.md says to write the migration where no tooling exists
+   (then tier 1 on h5), and widen the a4 and h7 patterns with a re-freeze.
