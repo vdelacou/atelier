@@ -18,7 +18,7 @@ Rule for next time: before giving a job a write token, name where every line it 
 
 ## [mistake] 2026-10-24 | a release tag made on a laptop and never pushed; verify the remote, not the local
 
-On 2026-10-18 the owner created `v2.7.0` locally and reported it pushed; nobody checked the remote, and six days later `git ls-remote --tags origin` still ended at `v2.6.1`. The tag had to land as `v2.7.1` on the same commit (2659e70), and that GitHub Release went out with empty notes, because its `awk` extract looked for a `[2.7.1]` heading the changelog did not have. This session cannot push tags (HTTP 403), so a release always ends on the owner's machine.
+On 2026-10-18 the owner created `v2.7.0` locally and reported it pushed; nobody checked the remote, and six days later `git ls-remote --tags origin` still ended at `v2.6.1`. The tag had to land as `v2.7.1` on the same commit (2659e70), and that GitHub Release went out with empty notes, because its `awk` extract looked for a `[2.7.1]` heading the changelog did not have. A session once got HTTP 403 pushing a tag, but on 2026-12-14 a session signed in through `gh auth git-credential` (token scope `repo`) pushed `v2.9.0` and created its Release, so a session can finish a release when the owner approves the push.
 
 Rule for next time: a release is done when `git ls-remote origin 'refs/tags/vX.Y.Z^{}'` prints the intended commit and the Release body is non-empty; check both before calling it shipped.
 
