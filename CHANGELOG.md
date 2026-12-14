@@ -6,6 +6,18 @@ whole, not any single skill.
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-13
+
+The field-report release. Two repositories bootstrapped with atelier-greenfield failed their first CI
+runs on correct code, and every defect they found is fixed, each with a test that fails on the old
+asset. The rule 28 isolation guard and the PII guard failed under `pipefail` on an absent folder or a
+second matching test; the discipline guards now read each `packages/<app>/src`; the Next.js commit
+gate shares the Bun variant's range logic and passes a first push; the bundle budget fails when it
+checked nothing. `check-host.py --apply` now shows its writes and makes none, and `--apply --yes` makes
+them, after a skills.sh Snyk audit. Next.js moves to 16.5.1, past seven advisories, and a weekly canary
+fails when an exact pin falls inside one. The tier-2 pass reads 58/61 with the skill and 35/61 without
+(`scripts/conformance-eval/baseline.md`).
+
 ### Upgrading from 2.8.0
 
 - Delete the `land` job from your CI workflow, copy `assets/land.yml` to `.github/workflows/land.yml`,
