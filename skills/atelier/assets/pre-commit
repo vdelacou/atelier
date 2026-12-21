@@ -63,7 +63,21 @@ bash scripts/check-disciplines.sh
 echo "[6/7] bun run lint:staged"
 bun run lint:staged
 
-echo "[7/7] bun run typecheck"
-bun run typecheck
+echo "[7/7] bun run typecheck (the staged tree)"
+# The commit is the index. When the working tree matches it (no unstaged edit, no untracked
+# TypeScript) the typecheck runs in place; otherwise in an export of the index, so an unstaged fix
+# cannot hide a staged type error (it did until 2026-12-21). The export sits inside .git, which git
+# status never lists, and module lookup walks up from it to the repository's own node_modules; a
+# linked worktree, whose .git is a file, exports beside it instead.
+if git diff --quiet && [ -z "$(git ls-files --others --exclude-standard -- '*.ts' '*.tsx')" ]; then
+  bun run typecheck
+else
+  top=$(git rev-parse --show-toplevel)
+  base="$top/.git"; [ -d "$base" ] || base="$top"
+  staged_tree=$(mktemp -d "$base/atelier-staged.XXXXXX")
+  trap 'rm -rf "$staged_tree"' EXIT
+  git checkout-index -a --prefix="$staged_tree/"
+  (cd "$staged_tree" && bun run typecheck)
+fi
 
 echo "pre-commit: fast gates passed. The full suite, coverage, and mutation run in CI (.github/workflows/ci.yml)."

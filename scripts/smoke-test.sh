@@ -625,6 +625,11 @@ p['dependencies'] = {'left-pad': 'latest'}
 json.dump(p, open('package.json', 'w'), indent=2)
 EOF
 expect_err "package.json gate rejects \"latest\"" bash scripts/check-package-json.sh
+# The index is what commits (2026-12-21): a staged "latest" passed once the working copy was fixed.
+git add package.json
+python3 -c "import json; p = json.load(open('package.json')); p['dependencies'] = {'left-pad': '^1.3.0'}; json.dump(p, open('package.json', 'w'), indent=2)"
+expect_err "package.json gate reads the staged manifest, not an unstaged fix" bash scripts/check-package-json.sh
+git reset -q
 python3 - <<'EOF'
 import json
 p = json.load(open('package.json'))
@@ -1164,7 +1169,10 @@ expect_ok "check-skill-pin.sh degrades, not blocks, when no upstream is configur
 rm -rf .claude
 
 echo "== fast pre-commit hook end-to-end (the 7 fast gates: size, package.json, gitleaks, identity, disciplines, lint:staged, typecheck) =="
-git add package.json src/domain/result.ts src/domain/greeting.ts src/domain/greeting.test.ts
+# tsconfig.json is staged too: with untracked TypeScript beside it the hook typechecks an export
+# of the index, which holds only what a commit would (a real repository has tsconfig.json committed).
+git add package.json tsconfig.json src/domain/result.ts src/domain/greeting.ts src/domain/greeting.test.ts \
+  src/test-helpers/capture-rejection.ts
 expect_ok "fast pre-commit hook end-to-end" bash .githooks/pre-commit
 # Gate 3 ignores an inline gitleaks:allow (--ignore-gitleaks-allow since 2026-09-27; before,
 # the comment silenced the finding). The token is assembled at run time so this file holds
@@ -1188,6 +1196,22 @@ git add src/domain/spacey.ts
 expect_ok "the staged lint fails on a warning (prettier/prettier; rule 15, zero warnings)" \
   bash -c 'bash scripts/lint-staged.sh > lint.out 2>&1; st=$?; grep -q "prettier/prettier" lint.out && [ "$st" -ne 0 ]'
 git rm -q --cached src/domain/spacey.ts && rm -f src/domain/spacey.ts lint.out
+# The index is what commits (2026-12-21): a staged violation fixed only in the working copy
+# passed the lint and the typecheck, which read the working copy.
+printf 'export const spacey = (n: number): number =>   n + 1;\n' > src/domain/spacey.ts
+git add src/domain/spacey.ts
+printf 'export const spacey = (n: number): number => n + 1;\n' > src/domain/spacey.ts
+expect_ok "the staged lint reads the index, not an unstaged fix (rule 15)" \
+  bash -c 'bash scripts/lint-staged.sh > lint.out 2>&1; st=$?; grep -q "prettier/prettier" lint.out && [ "$st" -ne 0 ]'
+git rm -q --cached -f src/domain/spacey.ts && rm -f src/domain/spacey.ts lint.out
+printf "export const typo: number = 'x';\\n" > src/domain/typo.ts
+git add src/domain/typo.ts
+printf 'export const typo: number = 1;\n' > src/domain/typo.ts
+expect_ok "the hook typechecks the index, not an unstaged fix" \
+  bash -c 'bash .githooks/pre-commit > hook.out 2>&1; st=$?; { grep -q "TS2322" hook.out && [ "$st" -ne 0 ]; } || { cat hook.out; false; }'
+expect_ok "the typecheck export leaves nothing behind in .git" bash -c '! ls -d .git/atelier-staged.* >/dev/null 2>&1'
+# -f: the index and the working copy differ by design here, and git rm refuses that without it.
+git rm -q --cached -f src/domain/typo.ts && rm -f src/domain/typo.ts hook.out
 
 echo "== CI-only gates run directly (the full suite, coverage, and mutation are CI's job, not the hook's) =="
 expect_ok "mutation gate (Stryker on the staged domain files)" bun run mutate:staged
