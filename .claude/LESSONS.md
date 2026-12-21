@@ -2,6 +2,12 @@
 
 Journal of mistakes, decisions, and gotchas for this repo, newest first. Append-only between compaction passes: supersede a decision with a newer `[decision]`; only an approved compaction pass rewrites or retires entries, into `.claude/lessons.archive.md`. Format and triggers: `skills/atelier/references/lessons.md`.
 
+## [decision] 2026-12-21 | the one --history identity hit in this repo stays; no rewrite
+
+`check-identity.sh --history` reports exactly one hit here: the owner's work address on an added line of `.claude/LESSONS.md` in f442472, removed at the tip by 430c740. The owner chose not to scrub it. The same address is public as the author of most commits, which rule 26 allows; a forced rewrite would not unpublish it (GitHub keeps old commits reachable by hash and through merged pull request refs until a support purge), and it would re-hash every later commit and tag and orphan the matrix's `@430c740` citations.
+
+Rule for next time: a `--history` run here that shows only f442472 is clean; any other hit is new and gets a neutral handle before it lands. Weigh a scrub against what the host still serves before proposing one.
+
 ## [gotcha] 2026-12-13 | under pipefail, a pipeline that ends in grep -q, or reads an absent folder, can fail after it found the match
 
 A field report from two new repositories: `check-isolation-tests.sh --all` failed every correct TypeScript route, because `find src/test` on an absent folder exits 1 and `pipefail` turns that into the pipeline's status, and it failed any route with two matching tests, because `grep -q` exits at the first line and the writer dies on SIGPIPE (141). The smoke tests ran the guard in staged mode only, where the second search hid the first defect, and always with one test, so neither was ever seen. The same report found `ci-next.yml` linting from `HEAD~1` on a root commit.

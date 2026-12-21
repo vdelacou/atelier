@@ -19,6 +19,11 @@ The 43 flaws and 23 nits are out of scope here; step 14 triages them into the ne
      workflow.md (recommended), or also CI.
    - D4 (flaw 6). Commit f442472 holds a name in `.claude/LESSONS.md`: scrub it with a
      `git filter-repo` rewrite and force push, or leave it. The owner's call alone (rule 25).
+     Dropped 2026-12-21 by the owner, after reading the exact commands: the address is already
+     public as the author of 456 commits (metadata, allowed by rule 26), GitHub keeps the old
+     commits reachable by hash and through merged pull request refs without a support purge, and
+     the rewrite would re-hash 484 commits and 11 tags and orphan the `@430c740` citations. The one
+     `--history` hit on f442472 is the accepted exception (LESSONS.md, 2026-12-21).
    - D5 (B4). An empty PIT report on a narrowed run: pass when every targeted class produced
      zero mutations (recommended), the full sweep keeps failing on empty.
    - D6 (B5). Adopt mode: which whole-tree hook gates are held, and how each is restored.
@@ -80,6 +85,6 @@ The 43 flaws and 23 nits are out of scope here; step 14 triages them into the ne
   owner delegated the citation read and the step 9 review in this session.
 - Step 12: smoke-test.sh (190 checks) and smoke-test-next.sh (68) pass end to end; smoke-test-java.sh
   cannot run here (no mvn), so CI is its first run. Tier 1 conformance not yet run.
-- Step 13: the push and the PR wait on the owner's yes. D4 (scrub f442472) comes after, confirmed
-  again with the exact commands.
+- Step 13: done. PR #32 passed all 11 CI jobs (the Java smoke test's first run included) and
+  `land.yml` merged it on 2026-12-21. D4 dropped (above).
 - Owner action outside the repo: the `IDENTITY_DENYLIST` repository secret on GitHub.
