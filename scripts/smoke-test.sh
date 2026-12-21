@@ -719,7 +719,23 @@ expect_err "commit-msg rejects unlisted type" check_msg "wip: half done"
 expect_err "commit-msg rejects capitalised type" check_msg "Feat: x"
 expect_err "commit-msg rejects trailing period" check_msg "feat: add thing."
 expect_err "commit-msg rejects >100-char header" check_msg "feat: $(printf 'x%.0s' $(seq 1 120))"
+# In CI the local exemptions go (2026-12-21): "Merge whatever I like" and "fixup! wip" landed.
+check_msg_ci() { COMMIT_MSG_CI=1 check_msg "$1"; }
+expect_err "CI rejects a hand-typed Merge subject" check_msg_ci "Merge whatever I like"
+expect_err "CI rejects an unsquashed fixup! commit" check_msg_ci "fixup! wip"
+expect_err "CI rejects a revert of a non-Conventional header" check_msg_ci "Revert \"wip stuff\""
+expect_ok  "CI passes a revert of a Conventional header" check_msg_ci "Revert \"feat: x\""
 rm -f .msg
+# End to end: the CI gate runs the hook in that mode over a pushed range.
+ci_range_red() {
+  local d rc=0; d=$(mktemp -d)
+  git -C "$d" init -q && git -C "$d" config user.name ci && git -C "$d" config user.email ci@example.invalid
+  mkdir -p "$d/.githooks" && cp .githooks/commit-msg "$d/.githooks/"
+  git -C "$d" commit -q --allow-empty -m "feat: base" && git -C "$d" commit -q --allow-empty --no-verify -m "fixup! feat: base"
+  (cd "$d" && bash "$SKILL/assets/check-commit-messages.sh" HEAD~1..HEAD) || rc=$?
+  rm -rf "$d"; [ "$rc" -ne 0 ]
+}
+expect_ok "check-commit-messages.sh fails a fixup! commit in the pushed range" ci_range_red
 
 echo "== discipline tripwires (rules 27-30, staged-diff guards) =="
 cp "$SKILL/assets/check-pii-channels.sh" "$SKILL/assets/check-io-deadlines.sh" \

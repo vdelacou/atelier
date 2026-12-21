@@ -484,7 +484,7 @@ type(optional-scope)!: subject
 - **!**: optional, marks a breaking change: `refactor(orders)!:`.
 - **subject**: required, no trailing period, header ≤100 chars.
 
-Why a hook and not just a guideline: the commit log is the project's changelog and `git bisect` surface. A machine-readable `type`/`scope` lets tooling derive release notes, group history, and flag breaking changes. A soft "please use Conventional Commits" drifts within a week; the hook keeps every commit on `main` honest and rejects `wip:`, `update stuff`, `Fix: thing`, and the like. git-generated `Merge`/`Revert`/`fixup!`/`squash!` headers are passed through untouched.
+Why a hook and not just a guideline: the commit log is the project's changelog and `git bisect` surface. A machine-readable `type`/`scope` lets tooling derive release notes, group history, and flag breaking changes. A soft "please use Conventional Commits" drifts within a week; the hook keeps every commit on `main` honest and rejects `wip:`, `update stuff`, `Fix: thing`, and the like. git-generated `Merge`/`Revert`/`fixup!`/`squash!` headers pass the local hook untouched; CI does not let them land (below).
 
 The shipped `assets/commit-msg` is a **dependency-free shell validator**: it matches the hand-rolled style of the other gate scripts and adds nothing to `package.json`. The Next.js monorepo variant enforces the identical grammar through `@commitlint/config-conventional` (already in its root toolchain) wired as a `simple-git-hooks` `commit-msg` step; see `references/nextjs-monorepo.md`. Either way the grammar is the same, only the validator differs.
 
@@ -497,7 +497,10 @@ by construction and would pass without checking anything); `HEAD~1..HEAD` when n
 never the whole history, so a repo adopting the standard is not failed on commits nobody can
 rewrite. `check-commit-range.sh` resolves its base the same way. The message gate delegates to the
 hook script rather than restating the pattern, so local and CI cannot drift apart. Merge commits
-are excluded; the hook's own Revert / fixup! / squash! / amend! exemptions still apply.
+are excluded, and the hook runs with `COMMIT_MSG_CI=1`, which drops its local exemptions: a
+`fixup!`, `squash!` or `amend!` commit is unsquashed work and fails, a `Merge ` subject on an
+ordinary commit was typed by hand and fails, and a revert lands only when it quotes a Conventional
+header (`Revert "feat: x"`).
 
 For Husky, copy `assets/commit-msg`'s body into `.husky/commit-msg`.
 
