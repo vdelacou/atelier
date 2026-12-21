@@ -45,7 +45,7 @@ Answered 2026-12-21: E1-E6 all as recommended (the first option of each).
 5. [ ] Next: F17 bundle budget on `.next/static/chunks`, F18 check-docs accepts `--filter`, F19
    variant-aware hooksPath, F21 client logger redaction, E2, N8 workspace layout in the smoke
    test, N9. Done: smoke-test-next green with the server sub-variant.
-6. [ ] Landing: F38 concurrency group (check-workflow-assets requires it), F39 PR lookup fails
+6. [x] Landing: F38 concurrency group (check-workflow-assets requires it), F39 PR lookup fails
    closed, F40 legacy statuses, F41 fork guard required and head repo checked, E3, N18 bypass
    actors. Done: land-on-green selftest red cases for F39 and F41.
 7. [ ] Bun bootstrap: F32 Result helpers and Winston adapter ship with tests, F33 sweep uses
@@ -65,6 +65,10 @@ cite the gates the earlier steps change.
 ## State on 2026-12-21 (resume here)
 
 - Plan committed; E1-E6 answered. Step 1 done on branch `fix/council-flaws-1` (three commits;
-  smoke-test.sh 204 checks, smoke-test-next.sh 69, both green); push and PR wait on the owner.
+  smoke-test.sh 204 checks, smoke-test-next.sh 69, both green); landed as PR #38.
+- Step 6 done on branch `fix/council-landing` (F38, F39, F40, F41, E3 bot skip, N18); push and PR
+  wait on the owner. F42 (re-fire land on a late check) left open: suspected, never observed;
+  a stranded pull request lands on its next push. Found on the way: this repository's own host has
+  no ruleset, so `main` takes a force push; `check-host.py --apply --yes` is the owner's call.
   N23 covered six gates, not seven: the wrapper check-disciplines.sh passes its argument through.
 - Owner action outside the repo: the `IDENTITY_DENYLIST` repository secret.
