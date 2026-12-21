@@ -362,6 +362,13 @@ expect_err "pit-changed.sh fails loudly when the base ref does not resolve" \
   env BASE=no-such-ref bash scripts/pit-changed.sh
 expect_ok "pit-changed.sh exits 0 with a message when nothing in scope changed" \
   bash -c 'BASE=HEAD bash scripts/pit-changed.sh | grep -q "no classes in mutation scope changed"'
+# A change to a logic-free class gives PIT nothing to mutate; until 2026-12-21 the per-class gate read
+# that empty report as a failed run, so such a change could never pass CI. An untracked record is in
+# scope (pit-changed.sh reads untracked sources), so no commit is needed.
+printf 'package com.example.app.domain;\n\npublic record UserId(String value) {}\n' > src/main/java/com/example/app/domain/UserId.java
+expect_ok "pit-changed.sh passes a change to a logic-free record (nothing to mutate)" \
+  bash -c 'BASE=HEAD bash scripts/pit-changed.sh > pit-record.out 2>&1 && grep -q "nothing to mutate" pit-record.out'
+rm -f src/main/java/com/example/app/domain/UserId.java pit-record.out
 expect_ok "ci-java.yml mutates the changed classes only, never the full sweep" \
   bash -c 'grep -q "pit-changed.sh" "$1" && ! grep -q "pitest-maven:mutationCoverage" "$1"' _ "$SKILL/assets/ci-java.yml"
 # Locally the base is the branch's push ref (2026-10-23), as in mutate-changed.sh: the classes
