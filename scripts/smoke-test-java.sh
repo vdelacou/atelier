@@ -854,6 +854,27 @@ git add src/main/java/com/example/app/domain/Quiet.java
 expect_err "check-no-suppressions.sh blocks a staged NOSONAR (rule 15)" bash scripts/check-no-suppressions.sh
 git rm -q --cached src/main/java/com/example/app/domain/Quiet.java
 rm src/main/java/com/example/app/domain/Quiet.java
+# 2026-12-21: the fully qualified annotation and a Maven module's src/ passed both modes. Red on
+# the rule's own tag, so a formatting slip cannot pass for the gate.
+suppression_red() { # desc, then the guard's args
+  local desc="$1"; shift
+  if bash scripts/check-no-suppressions.sh "$@" >"$LOG" 2>&1; then cat "$LOG"; fail "$desc (expected non-zero exit)"
+  elif grep -q 'inline suppression in Java source.*(rule 15)' "$LOG"; then pass "$desc"
+  else cat "$LOG"; fail "$desc failed, but not on rule 15"; fi
+}
+printf 'package com.example.app.domain;\n\n@java.lang.SuppressWarnings("PMD")\npublic final class Quiet {\n  private Quiet() {}\n}\n' \
+  > src/main/java/com/example/app/domain/Quiet.java
+git add src/main/java/com/example/app/domain/Quiet.java
+suppression_red "check-no-suppressions.sh blocks the fully qualified @java.lang.SuppressWarnings (rule 15)"
+git rm -q --cached src/main/java/com/example/app/domain/Quiet.java
+rm src/main/java/com/example/app/domain/Quiet.java
+mkdir -p billing/src/main/java/b
+printf 'package b;\n\n@SuppressWarnings("PMD")\npublic final class Quiet {}\n' > billing/src/main/java/b/Quiet.java
+git add billing/src/main/java/b/Quiet.java
+suppression_red "check-no-suppressions.sh blocks a staged suppression in a Maven module (rule 15)"
+suppression_red "check-no-suppressions.sh --all reads a Maven module (rule 15)" --all
+git rm -q --cached billing/src/main/java/b/Quiet.java
+rm -r billing
 
 
 # 7. The JaCoCo 100 tier blocks an untested domain class.
