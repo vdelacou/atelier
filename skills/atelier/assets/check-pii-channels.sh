@@ -15,7 +15,8 @@
 # cursor (?pageToken=, ?nextToken=) is structural and passes:
 #   1. A natural identifier as a query parameter:      ?email= / &userPhone= / ?ssn= / &token=
 #   2. A natural identifier built into a query via URLSearchParams construction:
-#      new URLSearchParams({ email })   (the incremental .set/.append form stays a review duty;
+#      new URLSearchParams({ email }), on one line or split over four (the incremental
+#      .set/.append form stays a review duty;
 #      this is URLSearchParams-specific, so a POST body or FormData carrying email is untouched)
 #   3. A natural identifier in a logger message, interpolated or concatenated:
 #      logger.info(`... ${user.email} ...`), log.warn('for ' + email)   (the redactor
@@ -66,13 +67,25 @@ all_lines() {
 # backslash escapes (BSD awk turns \( into a bare paren), which silently
 # breaks a regex passed that way. Lines are lowercased before matching.
 hits=$(all_lines | awk '
+  # camelCase split into words, then lowercased: userEmail is user_email, discard stays one word
+  function words(s,   out, i, c, p) {
+    out = ""; p = ""
+    for (i = 1; i <= length(s); i++) {
+      c = substr(s, i, 1)
+      if (c ~ /[A-Z]/ && p ~ /[a-z0-9]/) out = out "_"
+      out = out c; p = c
+    }
+    return tolower(out)
+  }
   { line[++n] = $0; file[n] = $0; sub(/: .*$/, "", file[n]) }
   END {
     # a person name: the compound field names anywhere, a bare name only as its own
     # query key or on a person-shaped receiver (filename, hostname, queue.name pass)
     names = "(email|phone|ssn|token|password|secret|iban|card|dob|birthdate|address|first_?name|last_?name|full_?name|display_?name|given_?name|family_?name|surname)"
     person = "(user|customer|person|patient|member|owner|contact|employee|account|profile|subject)[a-z_]*(\\(\\))?\\.(get)?name"
-    query = "[?&][a-z_]*" names "="
+    # a query key is read as words, the name its last word: ?userEmail= and ?user_email= hit,
+    # ?discard= (card) passed only from 2026-12-21
+    query = "[?&]([a-z0-9_]*_)?" names "="
     qname = "[?&](user_?|customer_?|person_?|contact_?)?name="
     params = "urlsearchparams\\([^)]*(" names "|[{ ,]name[ ,:}])"
     javaq = "@queryparam\\(\"[a-z_]*(" names "|name)\""
@@ -86,10 +99,14 @@ hits=$(all_lines | awk '
       low = tolower(line[i])
       # a page cursor is structural (references/privacy.md): pageToken, nextToken, continuationToken
       gsub(/(page|next|continuation|cursor|resume|sync)_?token/, "page_cursor", low)
-      if (low ~ query || low ~ qname || low ~ params || low ~ javaq) { print line[i]; continue }
-      if (low !~ logcall) continue
+      w = words(line[i]); gsub(/(page|next|continuation|cursor|resume|sync)_?token/, "page_cursor", w)
+      if (w ~ query || w ~ qname || low ~ javaq) { print line[i]; continue }
+      if (low !~ logcall && low !~ /urlsearchparams\(/) continue
+      # a call split over lines: the call line joined with up to three that follow
       joined = low
       for (k = i + 1; k <= i + 3 && k <= n && file[k] == file[i]; k++) joined = joined " " tolower(line[k])
+      if (joined ~ params) { print line[i]; continue }
+      if (low !~ logcall) continue
       # the call itself, by paren depth: a nested call no longer ends it (found 2026-12-20)
       match(joined, logcall); s = RSTART + RLENGTH - 1; d = 0; call = ""
       for (c = s; c <= length(joined); c++) {

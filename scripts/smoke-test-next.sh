@@ -209,6 +209,12 @@ for planted in '29|a fetch with no deadline|export const GET = async (): Promise
   else cat "$LOG"; fail "discipline wrapper failed on $what, but not on rule $rule"; fi
   git reset -q && rm app/api/u/route.ts
 done
+# 2026-12-21: the client gateway lives in src/lib (nextjs-monorepo.md), which rule 29 never read.
+printf 'export const getPlans = async (): Promise<Response> => fetch("/api/plans");\n' > src/lib/plans-gateway.ts && git add src/lib/plans-gateway.ts
+if bash scripts/check-disciplines.sh >"$LOG" 2>&1; then cat "$LOG"; fail "discipline wrapper passed a src/lib gateway fetch with no deadline (rule 29)"
+elif grep -q 'rule 29' "$LOG"; then pass "discipline wrapper blocks a src/lib gateway fetch with no deadline (rule 29)"
+else cat "$LOG"; fail "discipline wrapper failed on the src/lib gateway, but not on rule 29"; fi
+git reset -q && rm src/lib/plans-gateway.ts
 # Rule 28, opt-in where owners exist (nextjs-monorepo.md): the guard reads an App Router handler.
 cp "$REPO_ROOT/skills/atelier/assets/check-isolation-tests.sh" scripts/
 printf 'export const GET = (): Response => new Response(null);\n' > app/api/u/route.ts && git add app/api/u/route.ts
