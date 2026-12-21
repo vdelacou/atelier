@@ -2,8 +2,11 @@
 #
 # Rule 15 tripwire, Java variant: no inline ignore, ever.
 #
-# Checks the STAGED ADDED LINES of *.java files under src/ (`--all` scans the
-# tree for adopt-mode audits and for CI, where the staged index does not exist).
+# Checks the STAGED ADDED LINES of *.java files under any src/ directory, the root's
+# and every Maven module's (`--all` scans the tree for adopt-mode audits and for CI,
+# where the staged index does not exist). Until 2026-12-21 both modes read the root
+# src/ alone and matched the annotation's simple name only, so a module's
+# @SuppressWarnings("PMD") and the fully qualified @java.lang.SuppressWarnings passed.
 #
 # What it catches, as text, so no tool's own suppression mechanism can hide it:
 #   @SuppressWarnings(...)   javac and PMD honour it, and PMD honours it even on
@@ -32,15 +35,19 @@ MODE="${1:-staged}"
 
 all_lines() {
   if [ "$MODE" = "--all" ]; then
-    find src -type f -name '*.java' 2>/dev/null \
-      | while IFS= read -r f; do awk -v p="$f" '{ printf "%s:%d: %s\n", p, NR, $0 }' "$f"; done
+    { git ls-files --cached --others --exclude-standard -- '*.java' 2>/dev/null || true; } \
+      | { grep -E '(^|/)src/' || true; } \
+      | while IFS= read -r f; do if [ -f "$f" ]; then awk -v p="$f" '{ printf "%s:%d: %s\n", p, NR, $0 }' "$f"; fi; done
   else
-    git diff --cached -U0 -- 'src/*.java' 'src/**/*.java' \
-      | awk '/^diff --git /{h=1; next} h && /^\+\+\+ /{f=substr($0,7); next} /^@@/{h=0; next} !h && /^\+/{print f": "substr($0,2)}' || true
+    git diff --cached -U0 -- '*.java' \
+      | awk '/^diff --git /{h=1; next} h && /^\+\+\+ /{f=substr($0,7); next} /^@@/{h=0; next} !h && /^\+/{print f": "substr($0,2)}' \
+      | { grep -E '^([^:]*/)?src/' || true; }
   fi
 }
 
-hits=$(all_lines | grep -E '@SuppressWarnings|@SuppressFBWarnings|\bNOPMD\b|\bNOSONAR\b|CHECKSTYLE[:.]OFF|noinspection' || true)
+# The annotation in any spelling javac accepts: simple, fully qualified, spaced after the @.
+SUPPRESS_ANNOTATION='@[[:space:]]*([A-Za-z_$][A-Za-z0-9_$]*[[:space:]]*\.[[:space:]]*)*Suppress(FB)?Warnings'
+hits=$(all_lines | grep -E "$SUPPRESS_ANNOTATION"'|\bNOPMD\b|\bNOSONAR\b|CHECKSTYLE[:.]OFF|noinspection' || true)
 
 if [ -n "$hits" ]; then
   echo "  ╳ inline suppression in Java source; refactor or change the severity at project level (rule 15):" >&2
