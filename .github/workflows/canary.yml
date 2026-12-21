@@ -73,7 +73,7 @@ jobs:
       # Oxlint's npm launcher needs Node 20.19+ or 22.12+.
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
       # One line per gap, also in the run summary; a "PROBE:" line means
       # something changed. The job fails only when a control fails, i.e.
       # the probe itself broke (see the script's header).
