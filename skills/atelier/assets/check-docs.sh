@@ -40,11 +40,27 @@ if [ ! -f "$README" ]; then
   exit 1
 fi
 
-# The lines inside ```bash fences under the "## Verify" heading; a trailing comment,
-# a comment line and a blank line are dropped.
+# The lines inside the shell fences (bash, sh, shell, zsh) under the "## Verify" heading; a
+# trailing comment, a comment line and a blank line are dropped. Any other fence there (no label,
+# console, text) is never run, so it fails by its label: until 2026-12-21 a ```sh block passed as
+# "nothing to run".
+other=$(awk '
+  /^## / { in_verify = ($0 ~ /^##[[:space:]]+Verify([[:space:]]|$)/) }
+  in_verify && /^```/ {
+    if (in_fence) { in_fence = 0; next }
+    in_fence = 1; label = substr($0, 4); sub(/[[:space:]]+$/, "", label)
+    if (label !~ /^(bash|sh|shell|zsh)$/) print NR ": ```" label
+  }
+' "$README")
+if [ -n "$other" ]; then
+  echo "docs-check: a fence under '## Verify' in $README is not a shell block, so nothing would run it:" >&2
+  printf '%s\n' "$other" | sed 's/^/  line /' >&2
+  echo "  fix: label it \`\`\`bash, or move it out of the Verify section" >&2
+  exit 1
+fi
 block=$(awk '
   /^## / { in_verify = ($0 ~ /^##[[:space:]]+Verify([[:space:]]|$)/) }
-  in_verify && /^```bash[[:space:]]*$/ { in_fence = 1; next }
+  in_verify && /^```(bash|sh|shell|zsh)[[:space:]]*$/ && !in_fence { in_fence = 1; next }
   in_verify && /^```/ { in_fence = 0; next }
   in_verify && in_fence {
     sub(/[[:space:]]+#.*$/, "")
@@ -54,7 +70,7 @@ block=$(awk '
 ' "$README")
 
 if [ -z "$block" ]; then
-  echo "docs-check: no '## Verify' bash block in $README, nothing to run" >&2
+  echo "docs-check: no '## Verify' shell block in $README, nothing to run" >&2
   exit 0
 fi
 
