@@ -32,6 +32,9 @@ ROUTE_GLOBS_JAVA='src/main/java/.*/api/'
 set -euo pipefail
 
 MODE="${1:-staged}"
+# An unknown mode is a typo, never the staged default: `--All` passed as an empty staged
+# scan until 2026-12-21 (exit 2, the usage error, so CI cannot mistake it for a finding).
+case "$MODE" in staged|--all|--selftest) ;; *) echo "check-isolation-tests: unknown mode '$MODE' (expected one of: staged, --all, --selftest)" >&2; exit 2 ;; esac
 
 # --selftest builds throwaway repos and proves the guard both ways in both modes, so a change
 # to it cannot quietly fail a correct repo again (canon 15.10). The cases are the 2026-12-13

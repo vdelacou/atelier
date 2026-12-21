@@ -34,6 +34,9 @@
 set -euo pipefail
 
 MODE="${1:-staged}"
+# An unknown mode is a typo, never the staged default: `--All` passed as an empty staged
+# scan until 2026-12-21 (exit 2, the usage error, so CI cannot mistake it for a finding).
+case "$MODE" in staged|--all) ;; *) echo "check-pii-channels: unknown mode '$MODE' (expected one of: staged, --all)" >&2; exit 2 ;; esac
 
 # One stream of `path: content` lines: the staged added lines, or every line of
 # every source file under --all. The patterns then run in a single awk pass.

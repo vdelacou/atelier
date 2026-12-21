@@ -33,7 +33,7 @@
     "skills/atelier/assets/check-coverage.ts:42": "{ name: 'presenter', prefix: 'src/presenter/', threshold: 80 },",
     "skills/atelier/assets/check-data-lifecycle.sh:36": "DESTRUCTIVE_DDL='(DROP[[:space:]]+(COLUMN|TABLE)|RENAME[[:space:]]+(COLU",
     "skills/atelier/assets/check-identity.sh:3": "# Rule 26 tripwire: identity lives in commit metadata, never in file con",
-    "skills/atelier/assets/check-no-suppressions.sh:50": "hits=$(all_lines | grep -E \"$SUPPRESS_ANNOTATION\"'|\\bNOPMD\\b|\\bNOSONAR\\b",
+    "skills/atelier/assets/check-no-suppressions.sh:53": "hits=$(all_lines | grep -E \"$SUPPRESS_ANNOTATION\"'|\\bNOPMD\\b|\\bNOSONAR\\b",
     "skills/atelier/assets/check-package-json.sh:100": "# (publishConfig.tag: \"next\", an engines field, a script) is not a findi",
     "skills/atelier/assets/check-package-json.sh:104": "# Permits:  \"x\": \"^1.2.3\" / \"~1.2.3\" / \">=1.0.0\" / \"^4.0.0-beta.0\",  \"ne",
     "skills/atelier/assets/check-package-json.sh:139": "instead of hand-editing: Bun pins to ^X.Y.Z automatically.",
