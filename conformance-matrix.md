@@ -132,10 +132,10 @@ TypeScript example is unambiguous: the Don't is `{ "dependencies": { "hono": "^4
 is `{ "hono": "4.6.14", "zod": "3.24.1" }`, exact pins (global-rules-dos-and-donts.md:933-938@edb98a7).
 The skill permits and generates exactly the forbidden shape. `assets/check-package-json.sh`
 bans only `latest`, `*`, and bare dist-tags, and its own comment lists what it "Permits: 'x':
-'^1.2.3' / '~1.2.3' / '>=1.0.0'" (check-package-json.sh:104), while `bun add` "pins to ^X.Y.Z
-automatically" (check-package-json.sh:139) and workflow.md:402 requires "a concrete version
+'^1.2.3' / '~1.2.3' / '>=1.0.0'" (check-package-json.sh:119), while `bun add` "pins to ^X.Y.Z
+automatically" (check-package-json.sh:154) and workflow.md:402 requires "a concrete version
 (X.Y.Z) or a real range (^X.Y.Z ...)". The scan clause is covered as doctrine (`bun audit` in
-CI daily and on dependency PRs, security.md:67, workflow.md:659) and the automated-update
+CI daily and on dependency PRs, security.md:67, workflow.md:662) and the automated-update
 clause is covered thinly (Renovate is named, but only in the Java reference, java-quarkus.md:19;
 the Bun side leans on a manual `bun update` cadence and ships no Renovate or dependabot config).
 But the pin clause is contradicted, and CONTRADICTS dominates. The skill's rationale (a
@@ -191,7 +191,7 @@ states that breakpoints scale up from the smallest screen; this row is now COVER
 
 | ID | Sub-concept | Verdict | Evidence | Enforcement | Notes |
 |---|---|---|---|---|---|
-| 1.1 | One committed config for style | COVERED | workflow.md:55; bun-typescript.md:130; check-package-json.sh:42; check-package-json.sh:61; assets/pre-commit gate 6 | gate | One flat eslint.config.js embeds prettier; the staged lint is hook gate 6 and lint:strict runs in CI; since 2026-09-08 the style rules themselves are lint (`STYLE_BANS`, rules 1, 7, 10, 18; `TRY_BAN` 17; `FS_BAN` 20) |
+| 1.1 | One committed config for style | COVERED | workflow.md:55; bun-typescript.md:130; check-package-json.sh:44; check-package-json.sh:76; assets/pre-commit gate 6 | gate | One flat eslint.config.js embeds prettier; the staged lint is hook gate 6 and lint:strict runs in CI; since 2026-09-08 the style rules themselves are lint (`STYLE_BANS`, rules 1, 7, 10, 18; `TRY_BAN` 17; `FS_BAN` 20) |
 | 1.2 | Cap complexity and duplication | COVERED | SKILL.md:89; SKILL.md:77; SKILL.md:92 | gate | Size caps and Rule-of-Three are generation-time rules; rule 35 gates cyclomatic complexity at 10 in every variant (ESLint `complexity`, PMD `CyclomaticComplexity`); sonarjs cognitive stays off, one metric |
 | 1.3 | One grammar for the history | COVERED | SKILL.md:59; assets/commit-msg; assets/check-commit-messages.sh | gate | Conventional Commits grammar enforced by the commit-msg hook and re-checked in CI over the pushed range, so a --no-verify bypass is still caught (gate added 2026-08-30 with the canon row). The 72-vs-100 divergence closed the same day: P6 1.3 ACCEPTED 2026-08-30, canon now states 100, the documented default of @commitlint/config-conventional, which the row's own gate snippet prescribes |
 
@@ -230,7 +230,7 @@ states that breakpoints scale up from the smallest screen; this row is now COVER
 | 4.4 | Treat mutation testing as the real coverage KPI | COVERED | assets/check-coverage.ts:38-42; assets/stryker.conf.json:21 | gate | 100/100/80 tiers, Stryker break 90; matches canon numbers (Watchlist 3); CI mutates the changed files per run, the full sweep is the daily assets/mutation.yml (2026-09-03) |
 | 4.5 | Test behavior, not internals | STRICTER | SKILL.md:49; testing.md:290; java-quarkus.md:230; check-pom.sh:62 | gate | Mock ban is absolute and gated in every variant (ESLint in TypeScript; the enforcer's `bannedDependencies` plus `check-pom.sh` in Java since 2026-09-08), exceeding canon advisory prefer-fakes |
 | 4.6 | Gate every merge | COVERED | assets/ci.yml; assets/ci-java.yml; assets/ci-next.yml; governance.md:106 | gate | Resolved Phase 2: assets/ci.yml runs the full suite, coverage, and mutation on the changed files on a frozen lockfile as the required merge check; the full mutation sweep is scheduled (assets/mutation.yml) |
-| 4.7 | Hold generated code to the same bar | COVERED | workflow.md:572 | rule | Generated code runs the identical gates and review; no --no-verify on provenance |
+| 4.7 | Hold generated code to the same bar | COVERED | workflow.md:575 | rule | Generated code runs the identical gates and review; no --no-verify on provenance |
 | 4.8 | Gate non-determinism behind evals | COVERED | ai.md:40-85; SKILL.md:71 | gate | Labeled eval set gates prompt, pin, and schema changes in CI below a threshold |
 | 4.9 | Run the tests in random order | COVERED | SKILL.md:78; testing.md:675; bun-typescript.md:35; assets/ci.yml:64; assets/stryker.conf.json:9; java-quarkus.md:490 | gate | Added 2026-09-06 with hard rule 36: `bun test --randomize` is the test script, the CI step and Stryker's runner; JUnit random method and class order in Java; the seed prints on red and replays |
 
@@ -240,7 +240,7 @@ states that breakpoints scale up from the smallest screen; this row is now COVER
 |---|---|---|---|---|---|
 | 5.1 | Keep secrets out of the codebase | COVERED | security.md:206; assets/pre-commit gate 3 | gate | Secret manager, rotation, central control; gitleaks gate backs the ban |
 | 5.2 | Do not build authentication or crypto yourself | COVERED | security.md:35-46 | rule | OIDC plus vetted crypto, SSO and MFA on consoles (rule 33) |
-| 5.3 | Control your dependencies | COVERED | assets/check-package-json.sh:100; docs/global-rules/proposed-revisions.md | gate | P6 revision ACCEPTED 2026-07-20: canon 5.3 now allows a constrained range plus a committed lockfile, which check-package-json.sh enforces (Watchlist 4) |
+| 5.3 | Control your dependencies | COVERED | assets/check-package-json.sh:115; docs/global-rules/proposed-revisions.md | gate | P6 revision ACCEPTED 2026-07-20: canon 5.3 now allows a constrained range plus a committed lockfile, which check-package-json.sh enforces (Watchlist 4) |
 | 5.4 | Secure the supply chain | COVERED | delivery.md:71-73 | doctrine | Immutable digest-addressed artifacts, SBOM, cosign signatures |
 | 5.5 | Validate at the boundary, authorize on the server | COVERED | security.md:13; SKILL.md:95 | rule | Branded checkpoint before sink; server-side authZ is the only one that matters (Watchlist 5) |
 | 5.6 | Expose only what has to be public | COVERED | security.md:257 | doctrine | Datastores, queues, admin panels on a private network only |
@@ -359,11 +359,11 @@ states that breakpoints scale up from the smallest screen; this row is now COVER
 | 15.2 | Prefer failing loud to passing quietly | COVERED | workflow.md:166; assets/check-coverage.ts:161 | gate | Coverage-preload forces untested files to 0 percent and fails loud (Watchlist 3); since 2026-10-09 a src/ file in no tier fails by name, the preload generator fails when a scan directory's files would not be imported, and both read Windows paths (Bun prints backslashes there, and every row had passed) |
 | 15.3 | No silent opt-out | COVERED | workflow.md:62-83; SKILL.md:51; bun-typescript.md:206; bun-typescript.md:225; assets/java/pmd-ruleset.xml:56; check-no-suppressions.sh:53; java-quarkus.md:262 | gate | Project-level severity change with a reason; inline suppressions banned, and since 2026-09-08 gated in every variant: both TypeScript configs (`noInlineConfig` makes directives inert and reported, `ban-ts-comment` every `@ts-` form, `no-warning-comments` the other tools' markers) and Java (`check-no-suppressions.sh` in hook and CI, the `NoSuppressWarnings` PMD rule, an inert `NOPMD` marker) |
 | 15.4 | Test the bypass, not the happy path | COVERED | testing.md:630-638; testing.md:531-538 | gate | Tests assert forbidden paths refused; the gate-proving surplus that once made this row STRICTER became canon row 15.10 |
-| 15.5 | Compliance is not proof | COVERED | workflow.md:571; governance.md:129 | doctrine | Proof is a re-runnable check anyone can execute, not a ticked box |
-| 15.6 | Audit the gaps between systems | COVERED | workflow.md:563; testing.md:646 | rule | Test the full edge-to-DB path; the gap between correct systems is where attacks live |
-| 15.7 | Fix the class, not the instance | COVERED | workflow.md:564-568 | gate | Enumerate the whole class with rg, fix every hit, add a CI guard |
-| 15.8 | Make proof re-checkable | COVERED | governance.md:80-129; workflow.md:571 | doctrine | Reproducible evidence plus the access to run it; never a screenshot |
-| 15.9 | Spend human judgment where it counts | COVERED | workflow.md:620; atomic-design.md:153 | gate | Machine owns mechanics so review spends on design and naming |
+| 15.5 | Compliance is not proof | COVERED | workflow.md:574; governance.md:129 | doctrine | Proof is a re-runnable check anyone can execute, not a ticked box |
+| 15.6 | Audit the gaps between systems | COVERED | workflow.md:566; testing.md:646 | rule | Test the full edge-to-DB path; the gap between correct systems is where attacks live |
+| 15.7 | Fix the class, not the instance | COVERED | workflow.md:567-571 | gate | Enumerate the whole class with rg, fix every hit, add a CI guard |
+| 15.8 | Make proof re-checkable | COVERED | governance.md:80-129; workflow.md:574 | doctrine | Reproducible evidence plus the access to run it; never a screenshot |
+| 15.9 | Spend human judgment where it counts | COVERED | workflow.md:623; atomic-design.md:153 | gate | Machine owns mechanics so review spends on design and naming |
 | 15.10 | Prove the gate can fail | COVERED | SKILL.md:136; scripts/smoke-test.sh | gate | Doctrine after the variant gate table, every gate lands with a violation fixture it must reject; the repo smoke tests are the reference implementation |
 
 ### Pillar 16: Measure whether you are improving

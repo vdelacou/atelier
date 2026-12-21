@@ -32,7 +32,7 @@ Answered 2026-12-21: E1-E6 all as recommended (the first option of each).
    multi-line URLSearchParams, F7 `discard`, F8 `src/lib` for Next, N23 unknown mode exits 2 in
    all seven gates. Done: each case red in its gate's selftest and the matching smoke test, green
    twin beside it; smoke-test.sh and smoke-test-next.sh pass.
-2. [ ] Hook honesty: F3 CI drops the Merge/Revert/fixup exemptions, F4 staged manifests read
+2. [x] Hook honesty: F3 CI drops the Merge/Revert/fixup exemptions, F4 staged manifests read
    with `git show :path`, F5 isolation test anchored to the route's directory or package, N2
    a `sh` fence under Verify fails. Done: a red fixture each, through the hook.
 3. [ ] Java gates: F10 ArchUnit transitive and infra-to-use-cases rules, F11 java.io constructor
@@ -66,9 +66,14 @@ cite the gates the earlier steps change.
 
 - Plan committed; E1-E6 answered. Step 1 done on branch `fix/council-flaws-1` (three commits;
   smoke-test.sh 204 checks, smoke-test-next.sh 69, both green); landed as PR #38.
-- Step 6 done on branch `fix/council-landing` (F38, F39, F40, F41, E3 bot skip, N18); push and PR
-  wait on the owner. F42 (re-fire land on a late check) left open: suspected, never observed;
+- Step 6 done on branch `fix/council-landing` (F38, F39, F40, F41, E3 bot skip, N18); landed as
+  PR #39. F42 (re-fire land on a late check) left open: suspected, never observed;
   a stranded pull request lands on its next push. Found on the way: this repository's own host has
   no ruleset, so `main` takes a force push; `check-host.py --apply --yes` is the owner's call.
   N23 covered six gates, not seven: the wrapper check-disciplines.sh passes its argument through.
+- Step 2 done on branch `fix/council-hooks` (F3, F4, F5, N2): smoke-test.sh 215 checks,
+  smoke-test-next.sh 69, both green; the Java smoke needs mvn, absent here, so CI runs it. Found on
+  the way: the index manifest list died under pipefail when grep matched nothing (silent exit 1);
+  awk filters it now. The step-1 helper `expect_tagged_red` shadowed an older one: renamed
+  `expect_red_on`.
 - Owner action outside the repo: the `IDENTITY_DENYLIST` repository secret.
