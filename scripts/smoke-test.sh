@@ -786,6 +786,15 @@ printf "export const s = (emailsSent: number): void => logger.info('sent ' + ema
 git add src/use-cases/log-count.ts
 expect_ok "pii guard passes a count named after an identifier (rule 27)" bash scripts/check-pii-channels.sh
 git reset -q && rm src/use-cases/log-count.ts
+# A URLSearchParams split over lines passed, and ?discard= hit on card (2026-12-21).
+printf 'export const q = (email: string): URLSearchParams => new URLSearchParams({\n  email,\n});\n' > src/use-cases/leak-params.ts
+git add src/use-cases/leak-params.ts
+expect_tagged_red27 "pii guard reads a URLSearchParams split over lines (rule 27)" bash scripts/check-pii-channels.sh
+git reset -q && rm src/use-cases/leak-params.ts
+printf 'export const s = async (d: string) => fetch(`/items?discard=${d}`);\n' > src/use-cases/discard.ts
+git add src/use-cases/discard.ts
+expect_ok "pii guard reads ?discard= as one word, not card (rule 27)" bash scripts/check-pii-channels.sh
+git reset -q && rm src/use-cases/discard.ts
 
 # Rule 26 tripwire (2026-09-09): the committer's multi-word name or email in a tracked
 # file is red, in both orders; a one-word git name is a handle and passes beside its
@@ -937,6 +946,27 @@ git reset -q && rm src/infra/global-deadline.ts
 git add src/infra/fetch-greeting.ts
 expect_ok "deadline guard passes the conforming adapter" bash scripts/check-io-deadlines.sh
 git reset -q
+# The window (2026-12-21): a bare `signal:` passed, so `signal: ctl.signal`, which never
+# fires, was a deadline, and a covered call within 8 lines covered an uncovered one; the
+# signal declared above the call (`const signal = AbortSignal.timeout(...)`) was red.
+expect_tagged_red() { # tag, desc, then the command: red on the rule's own tag, never on a slip
+  local tag="$1" desc="$2"; shift 2
+  if "$@" >"$LOG" 2>&1; then cat "$LOG"; fail "$desc (expected non-zero exit)"
+  elif grep -qF "$tag" "$LOG"; then pass "$desc"
+  else cat "$LOG"; fail "$desc failed, but not on $tag"; fi
+}
+printf 'const ctl = new AbortController();\nexport const f = (): Promise<Response> => fetch("https://svc.test/x", { signal: ctl.signal });\n' > src/infra/ctl-signal.ts
+git add src/infra/ctl-signal.ts
+expect_tagged_red "(rule 29)" "deadline guard blocks a signal that carries no timeout (rule 29)" bash scripts/check-io-deadlines.sh
+git reset -q && rm src/infra/ctl-signal.ts
+printf 'export const f = (): Promise<Response> => fetch("https://svc.test/a");\nexport const g = (): Promise<Response> => fetch("https://svc.test/b", { signal: AbortSignal.timeout(2_000) });\n' > src/infra/neighbour.ts
+git add src/infra/neighbour.ts
+expect_tagged_red "(rule 29)" "deadline guard does not let a neighbour's deadline cover a call (rule 29)" bash scripts/check-io-deadlines.sh
+git reset -q && rm src/infra/neighbour.ts
+printf 'export const f = (): Promise<Response> => {\n  const signal = AbortSignal.timeout(2_000);\n  return fetch("https://svc.test/x", { signal });\n};\n' > src/infra/signal-above.ts
+git add src/infra/signal-above.ts
+expect_ok "deadline guard passes a timeout signal declared above the call (rule 29)" bash scripts/check-io-deadlines.sh
+git reset -q && rm src/infra/signal-above.ts
 
 printf 'export const rm = async (id: string): Promise<void> => { await db.delete(orders); };\n' > src/use-cases/hard-delete.ts
 git add src/use-cases/hard-delete.ts
@@ -975,6 +1005,24 @@ git reset -q && rm src/infra/cache-note.ts
 printf 'ALTER TABLE receipts DROP COLUMN amount;\n' > migrations/0003_contract_amount.sql
 git add migrations/0003_contract_amount.sql
 expect_ok "lifecycle guard passes the contract-step migration" bash scripts/check-data-lifecycle.sh
+git reset -q
+# The idioms (2026-12-21): a transaction's delete, deleteMany, Kysely's dropColumn and a DROP
+# with no COLUMN keyword all passed; a dropped constraint loses no data and stays green.
+printf 'export const rm = async (id: string): Promise<void> => { await tx.delete(orders); };\n' > src/use-cases/tx-delete.ts
+git add src/use-cases/tx-delete.ts
+expect_tagged_red "(rule 30" "lifecycle guard blocks a hard delete inside a transaction (rule 30)" bash scripts/check-data-lifecycle.sh
+git reset -q && rm src/use-cases/tx-delete.ts
+printf 'ALTER TABLE receipts DROP amount;\n' > migrations/0004_drop_amount.sql
+git add migrations/0004_drop_amount.sql
+expect_tagged_red "(rule 30" "lifecycle guard blocks DROP with no COLUMN keyword (rule 30)" bash scripts/check-data-lifecycle.sh
+git reset -q && rm migrations/0004_drop_amount.sql
+printf 'export const up = async (db: Db): Promise<void> => { await db.schema.alterTable("receipts").dropColumn("amount").execute(); };\n' > migrations/0004_drop_amount.ts
+git add migrations/0004_drop_amount.ts
+expect_tagged_red "(rule 30" "lifecycle guard blocks a Kysely dropColumn (rule 30)" bash scripts/check-data-lifecycle.sh
+git reset -q && rm migrations/0004_drop_amount.ts
+printf 'ALTER TABLE receipts DROP CONSTRAINT receipts_order_fk;\n' > migrations/0004_drop_fk.sql
+git add migrations/0004_drop_fk.sql
+expect_ok "lifecycle guard passes a dropped constraint (rule 30)" bash scripts/check-data-lifecycle.sh
 git reset -q && rm -rf migrations
 # A mistyped mode ran as an empty staged scan and passed until 2026-12-21; now a usage error.
 for guard in check-pii-channels check-io-deadlines check-data-lifecycle check-identity check-isolation-tests; do
