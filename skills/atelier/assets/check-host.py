@@ -121,6 +121,10 @@ class GitHub:
         """The repository's own rulesets; an organization's cannot be edited from here."""
         return list(self._api(f"repos/{self.repo}/rulesets?includes_parents=false") or [])
 
+    def ruleset(self, ruleset_id: int) -> dict:
+        """One ruleset in full: the list leaves out its bypass actors."""
+        return dict(self._api(f"repos/{self.repo}/rulesets/{ruleset_id}") or {})
+
     def put_ruleset(self, ruleset_id: int, body: dict) -> None:
         self._api("-X", "PUT", f"repos/{self.repo}/rulesets/{ruleset_id}", body=body)
 
@@ -165,6 +169,16 @@ def check(host: GitHub, ruleset: dict, opt_out: bool) -> tuple[list, list]:
         except HostError as error:
             raise HostError(f"{error}\n  {FREE_PRIVATE}" if seen["private"] else str(error)) from None
         findings += [f"RULE  main has no active {kind} rule" for kind in kinds if kind not in active]
+        # A bypass actor holds every rule above as optional (an admin role can force-push main), and
+        # the rules read cannot show one: the ruleset itself is read (until 2026-12-21 never).
+        mine = [own for own in host.rulesets() if own.get("name") == ruleset["name"]]
+        if mine:
+            allowed = len(ruleset.get("bypass_actors") or [])
+            actors = host.ruleset(mine[0]["id"]).get("bypass_actors") or []
+            if len(actors) > allowed:
+                who = ", ".join(f"{a.get('actor_type')} {a.get('actor_id')}" for a in actors)
+                findings.append(f"RULE  the ruleset {ruleset['name']} lets {len(actors)} actor(s) bypass it ({who}), "
+                                f"the file allows {allowed}")
     if opt_out and seen["private"] is not True:
         findings.append("RULE  HOST_RULESET=unavailable on a repository that is not private, which can hold a ruleset")
     for rest, (graphql, wanted) in MERGE.items():
@@ -327,7 +341,10 @@ class FakeGitHub:
         self.merge.update(values)
 
     def rulesets(self) -> list:
-        return list(self.own)
+        return [{"id": own["id"], "name": own["name"]} for own in self.own]
+
+    def ruleset(self, ruleset_id: int) -> dict:
+        return next(dict(own) for own in self.own if own["id"] == ruleset_id)
 
     def put_ruleset(self, ruleset_id: int, body: dict) -> None:
         self.writes.append(f"put {ruleset_id}")
@@ -367,6 +384,11 @@ def selftest() -> int:
     expect("master as the default", outcome(FakeGitHub("master", ("master",), rules=kinds)), 1,
            "DEFAULT  the default branch is master")
     expect("no ruleset", outcome(FakeGitHub()), 1, *(f"no active {kind} rule" for kind in kinds))
+    admin = {"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}
+    expect("a ruleset an admin bypasses", outcome(FakeGitHub(rules=kinds, rulesets=(
+        {"id": 3, "name": "main", "bypass_actors": [admin]},))), 1, "lets 1 actor(s) bypass it (RepositoryRole 5)")
+    expect("the ruleset with no bypass", outcome(FakeGitHub(rules=kinds, rulesets=(
+        {"id": 3, "name": "main", "bypass_actors": []},))), 0, "protected by the ruleset")
     for kind in kinds:
         expect(f"main without {kind}", outcome(FakeGitHub(rules=[k for k in kinds if k != kind])), 1,
                f"no active {kind} rule", absent=tuple(f"no active {k} rule" for k in kinds if k != kind))
@@ -439,6 +461,8 @@ def selftest() -> int:
                    '"deleteBranchOnMerge": false}}}',
         "repos/acme/widget/rules/branches/main": '[{"type": "deletion"}]',
         "repos/acme/widget/rulesets?includes_parents=false": '[{"id": 3, "name": "main"}]',
+        "repos/acme/widget/rulesets/3": '{"id": 3, "name": "main", "bypass_actors": '
+                                        '[{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}]}',
     }
 
     def stub(cmd: list, input: str | None = None, **_: object) -> subprocess.CompletedProcess:
@@ -456,8 +480,8 @@ def selftest() -> int:
         if seen != {"default": "main", "private": False, **{rest: rest != "delete_branch_on_merge" for rest in MERGE}}:
             failures.append(f"the probe's GraphQL answer read as {seen}")
         findings, _ = check(host, ruleset, False)
-        if len(findings) != 5:
-            failures.append(f"the probe's answer gave {len(findings)} findings, wanted 5: {findings}")
+        if len(findings) != 6:
+            failures.append(f"the probe's answer gave {len(findings)} findings, wanted 6: {findings}")
         if host.branch_exists("main"):
             failures.append("a 404 read as a branch that exists")
         try:
@@ -477,6 +501,7 @@ def selftest() -> int:
     sent = [(args[:4] if args[0] == "-X" else args[:1], json.loads(body) if body else None) for args, body in calls]
     wanted = [
         (["graphql"], None), (["graphql"], None), (["repos/acme/widget/rules/branches/main"], None),
+        (["repos/acme/widget/rulesets?includes_parents=false"], None), (["repos/acme/widget/rulesets/3"], None),
         (["repos/acme/widget/branches/main"], None), (["repos/acme/widget/branches/gone"], None),
         (["-X", "PATCH", "repos/acme/widget", "--input"], {"default_branch": "main"}),
         (["-X", "POST", "repos/acme/widget/branches/master/rename", "--input"], {"new_name": "main"}),
