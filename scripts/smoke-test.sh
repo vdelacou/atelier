@@ -761,6 +761,31 @@ printf 'export const s = (u: { id: string }): void => {\n  logger.info(\n    `si
 git add src/use-cases/log-opaque-id.ts
 expect_ok "pii guard passes an opaque id in a multi-line logger call" bash scripts/check-pii-channels.sh
 git reset -q && rm src/use-cases/log-opaque-id.ts
+# 2026-12-21: a person name was not on the list (?name=, ${user.name}, first_name), the log
+# check ended at the first ")" and never read concatenation; a count named after an
+# identifier (emailsSent) is not personal data and stays green.
+expect_tagged_red27() { # desc, then the command: red on the rule's own tag, never on a slip
+  local desc="$1"; shift
+  if "$@" >"$LOG" 2>&1; then cat "$LOG"; fail "$desc (expected non-zero exit)"
+  elif grep -q '(rule 27)' "$LOG"; then pass "$desc"
+  else cat "$LOG"; fail "$desc failed, but not on rule 27"; fi
+}
+printf 'export const s = async (n: string) => fetch(`/users?first_name=${n}`);\n' > src/use-cases/leak-name.ts
+git add src/use-cases/leak-name.ts
+expect_tagged_red27 "pii guard blocks a person name in a query string (rule 27)" bash scripts/check-pii-channels.sh
+git reset -q && rm src/use-cases/leak-name.ts
+printf 'export const s = (u: { id: string; email: string }): void => logger.info(`signup ${fmt(u.id)} ${u.email}`);\n' > src/use-cases/leak-nested.ts
+git add src/use-cases/leak-nested.ts
+expect_tagged_red27 "pii guard reads a logger call past a nested call (rule 27)" bash scripts/check-pii-channels.sh
+git reset -q && rm src/use-cases/leak-nested.ts
+printf "export const s = (user: { email: string }): void => logger.info('signup ' + user.email);\n" > src/use-cases/leak-concat.ts
+git add src/use-cases/leak-concat.ts
+expect_tagged_red27 "pii guard blocks an email concatenated into a log message (rule 27)" bash scripts/check-pii-channels.sh
+git reset -q && rm src/use-cases/leak-concat.ts
+printf "export const s = (emailsSent: number): void => logger.info('sent ' + emailsSent);\n" > src/use-cases/log-count.ts
+git add src/use-cases/log-count.ts
+expect_ok "pii guard passes a count named after an identifier (rule 27)" bash scripts/check-pii-channels.sh
+git reset -q && rm src/use-cases/log-count.ts
 
 # Rule 26 tripwire (2026-09-09): the committer's multi-word name or email in a tracked
 # file is red, in both orders; a one-word git name is a handle and passes beside its
