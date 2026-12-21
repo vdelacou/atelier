@@ -44,7 +44,7 @@ Query strings are written to access logs, cached by proxies, stored in browser h
 - Personal data and any free text the user typed travel in a **POST body**. You cannot know at runtime whether a search term is sensitive, so user wording goes in the body by default. Searching by someone's name is a POST, not a GET.
 - Query strings carry only structural, public values: a page cursor, a sort key, a locale. Never what someone wrote, never a token.
 - **Opaque internal identifiers are loggable** (a UUID `userId` correlates without exposing). **Natural identifiers are not**: email, phone, name, token, national id.
-- Redaction happens once, at the logger adapter, not at every call site. Extend the Winston `redactFormat` key set (`references/security.md`, Logging discipline) with the natural-identifier keys of the domain: `email`, `phone`, `name`, `address`, `ssn` alongside `password`, `token`, `authorization`.
+- Redaction happens once, at the logger adapter, not at every call site. The Winston `redactFormat` (`references/security.md`, Logging discipline) matches a key on its last word at any depth, so `userEmail` and `body.email` are covered; extend its pattern with the domain's own natural identifiers beside `email`, `phone`, `name`, `address`, `ssn`, `password`, `token`, `authorization`. It reads keys, never message text: a value in the message string is rule 27's tripwire to catch.
 
 ```ts
 // BAD: PII in the query string and a raw-body log line

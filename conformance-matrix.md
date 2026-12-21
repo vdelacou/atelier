@@ -102,9 +102,8 @@ happens at the logger before anything is written, and opaque internal ids may be
 natural identifiers never are (global-rules-dos-and-donts.md:1306 and the Do sentence). The
 skill meets all three. POST-body-not-query-string: "Personal data and any free text the user
 typed travel in a POST body ... Searching by someone's name is a POST, not a GET"
-(privacy.md:44). Redact-at-the-logger: a Winston `redactFormat` whose key set is
-`['password', 'token', 'authorization', 'apiKey', 'secret', 'email', 'phone']` with the note
-"secrets plus natural identifiers (rule 27)" (security.md:216), applied "once, at the logger
+(privacy.md:44). Redact-at-the-logger: a Winston `redactFormat` that matches a key "when its
+last word is a secret or a natural identifier (rule 27), at any" depth (security.md:214), applied "once, at the logger
 adapter, not at every call site" (privacy.md:47). Opaque-versus-natural: "Opaque internal
 identifiers are loggable ... Natural identifiers are not: email, phone, name, token, national
 id" (privacy.md:46). It goes beyond doctrine to a staged-diff tripwire,
@@ -244,8 +243,8 @@ states that breakpoints scale up from the smallest screen; this row is now COVER
 | 5.3 | Control your dependencies | COVERED | assets/check-package-json.sh:100; docs/global-rules/proposed-revisions.md | gate | P6 revision ACCEPTED 2026-07-20: canon 5.3 now allows a constrained range plus a committed lockfile, which check-package-json.sh enforces (Watchlist 4) |
 | 5.4 | Secure the supply chain | COVERED | delivery.md:71-73 | doctrine | Immutable digest-addressed artifacts, SBOM, cosign signatures |
 | 5.5 | Validate at the boundary, authorize on the server | COVERED | security.md:13; SKILL.md:95 | rule | Branded checkpoint before sink; server-side authZ is the only one that matters (Watchlist 5) |
-| 5.6 | Expose only what has to be public | COVERED | security.md:242 | doctrine | Datastores, queues, admin panels on a private network only |
-| 5.7 | One security baseline everywhere | COVERED | security.md:235-242 | rule | Auth, TLS, rate limits, allow/deny default on every route (rule 33) |
+| 5.6 | Expose only what has to be public | COVERED | security.md:257 | doctrine | Datastores, queues, admin panels on a private network only |
+| 5.7 | One security baseline everywhere | COVERED | security.md:250-257 | rule | Auth, TLS, rate limits, allow/deny default on every route (rule 33) |
 | 5.8 | Untrusted content is not instructions | COVERED | ai.md:94; SKILL.md:71 | rule | Model input untrusted, every action authorized server-side (rule 32) (Watchlist 5) |
 | 5.9 | Cap what a caller can spend | COVERED | SKILL.md:71; ai.md:108 | rule | Per-caller spend budget before the call, refuse over bill (rule 32) |
 | 5.10 | One inspectable edge, no reachable origin | COVERED | security.md; delivery.md | doctrine | Resolved Phase 2: single filtering edge plus origin-lock doctrine, with the x-edge-secret origin check as defense in depth |
@@ -256,7 +255,7 @@ states that breakpoints scale up from the smallest screen; this row is now COVER
 |---|---|---|---|---|---|
 | 6.1 | Know the law that follows the user | COVERED | privacy.md:13 | doctrine | Design to the strictest regime you serve; policyFor code example |
 | 6.2 | Minimize and justify collection | COVERED | privacy.md:7-38 | doctrine | Collect only stated-purpose fields; explicit consent for sensitive and minors |
-| 6.3 | Keep personal data out of logs and URLs | COVERED | privacy.md:44-47; security.md:216 | tripwire | POST body, logger redactFormat, opaque vs natural ids; check-pii-channels.sh (Watchlist 2), a default gate via check-disciplines.sh in every hook and CI workflow since 2026-09-10 |
+| 6.3 | Keep personal data out of logs and URLs | COVERED | privacy.md:44-47; security.md:218 | tripwire | POST body, logger redactFormat, opaque vs natural ids; check-pii-channels.sh (Watchlist 2), a default gate via check-disciplines.sh in every hook and CI workflow since 2026-09-10 |
 | 6.4 | Build for user rights from day one | COVERED | privacy.md:65-74 | doctrine | Five rights as first-class ops; erasure hard-deletes personal fields |
 | 6.5 | Map and classify your data | COVERED | privacy.md:78-85 | doctrine | Generated data map with class, purpose, crossesBorder per field |
 | 6.6 | Never copy production data into test or dev | COVERED | privacy.md:99 | rule | Deterministic synthetic fixtures, zero real subjects (rule 34) |
