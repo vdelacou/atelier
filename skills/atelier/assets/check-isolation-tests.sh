@@ -15,8 +15,12 @@
 # only that a named test asserts 404 somewhere, not that it asserts the right
 # thing.
 #
-# CONFIG: adjust the globs to the repo's route layout.
+# CONFIG: adjust the globs to the repo's route layout. Each matches at the repo root or under any
+# workspace or module directory (packages/web/, billing-service/): until 2026-12-21 they were anchored
+# at the root, so a monorepo's routes were never read. The Next.js App Router's route handlers
+# (app/api/**/route.ts, or src/app/api/) are routes too.
 ROUTE_GLOBS_TS='src/infra/http/'
+ROUTE_GLOBS_NEXT='app/api/'
 ROUTE_GLOBS_JAVA='src/main/java/.*/api/'
 #
 # This is the weakest of the five guards by design. The real contract is the
@@ -71,18 +75,35 @@ if [ "$MODE" = "--selftest" ]; then
   printf 'class InvoiceResourceTest {\n  @Test void crossTenant() { assertEquals(404, 404); }\n}\n' > src/test/java/app/api/InvoiceResourceTest.java
   printf 'class InvoiceResourceIsolationTest {\n  @Test void delete() { assertEquals(404, 404); }\n}\n' > src/test/java/app/api/InvoiceResourceIsolationTest.java
   expect 0 "--all, two Java 404 tests for one resource" --all
+  # 2026-12-21: a workspace route, a Next route handler and a Maven module's resource were never read
+  repo f; rm -r src; mkdir -p packages/web/src/infra/http packages/web/app/api/invoices billing/src/main/java/b/api
+  printf 'export const route = 1;\n' > packages/web/src/infra/http/invoices.ts
+  expect 1 "--all, a workspace route with no test" --all
+  git add packages/web/src/infra/http/invoices.ts
+  expect 1 "staged workspace route, no test"
+  t404 packages/web/src/infra/http/invoices.test.ts f; git add packages/web/src/infra/http/invoices.test.ts
+  expect 0 "staged workspace route with its 404 test"
+  expect 0 "--all, the workspace route with its 404 test" --all
+  printf 'export const GET = 1;\n' > packages/web/app/api/invoices/route.ts
+  expect 1 "--all, a Next route handler with no test" --all
+  t404 packages/web/app/api/invoices/route.test.ts g
+  printf 'class InvoiceResource {}\n' > billing/src/main/java/b/api/InvoiceResource.java
+  expect 1 "--all, a module resource with no test" --all
+  mkdir -p billing/src/test/java/b/api
+  printf 'class InvoiceResourceTest {\n  @Test void crossTenant() { assertEquals(404, 404); }\n}\n' > billing/src/test/java/b/api/InvoiceResourceTest.java
+  expect 0 "--all, the Next handler and the module resource with their 404 tests" --all
   [ "$fails" -eq 0 ] || exit 1
   echo "check-isolation-tests selftest: ok"
   exit 0
 fi
 
-# Both modes read the same globs: --all (the CI mode) hardcoded src/infra/http and
-# */api/* until 2026-09-27, so a repo that adjusted the globs was checked on commit
-# and never in CI.
-ROUTE_PATTERN="^(${ROUTE_GLOBS_TS}.*\.ts|${ROUTE_GLOBS_JAVA}.*\.java)$"
+# Both modes read the same globs and the same file list: --all (the CI mode) hardcoded
+# src/infra/http and */api/* until 2026-09-27, so a repo that adjusted the globs was checked on
+# commit and never in CI; and it ran find on the root src/ alone until 2026-12-21.
+ROUTE_PATTERN="^(.*/)?(${ROUTE_GLOBS_TS}.*\.ts|${ROUTE_GLOBS_NEXT}.*\.ts|${ROUTE_GLOBS_JAVA}.*\.java)$"
 route_files() {
   if [ "$MODE" = "--all" ]; then
-    find src -type f \( -name '*.ts' -o -name '*.java' \) 2>/dev/null | grep -E "$ROUTE_PATTERN" || true
+    { git ls-files --cached --others --exclude-standard 2>/dev/null || true; } | grep -E "$ROUTE_PATTERN" || true
   else
     git diff --cached --name-only --diff-filter=A 2>/dev/null | grep -E "$ROUTE_PATTERN" || true
   fi
@@ -107,9 +128,11 @@ has_404_test_near() { # $1 = route file
   # variable, never in a pipeline that ends in grep -q: until 2026-12-13 both failed a correct
   # route under pipefail. find on an absent src/test (every TypeScript repo) exits 1, and grep -q
   # closed the pipe at the first match, so a second matching test died on SIGPIPE (141).
-  local found staged
+  local found staged testroot=src/test
+  # a Java module's tests sit beside its own src/main (billing/src/main -> billing/src/test)
+  case "$1" in *src/main/java/*) testroot="${1%%src/main/java/*}src/test" ;; esac
   found=$({ find "$dir" -type f \( -name "*${base}*.test.ts" -o -name "*${base}*.test.tsx" \) 2>/dev/null || true
-    find src/test -type f -name "*${stem}*.java" 2>/dev/null || true; } | sort -u \
+    find "$testroot" -type f -name "*${stem}*.java" 2>/dev/null || true; } | sort -u \
     | while IFS= read -r t; do if [ -f "$t" ] && asserts_404 < "$t"; then echo "$t"; fi; done)
   [ -n "$found" ] && return 0
   # staged test files named for the route (not yet on disk under a commit)
@@ -122,7 +145,7 @@ has_404_test_near() { # $1 = route file
 status=0
 while IFS= read -r f; do
   [ -n "$f" ] || continue
-  case "$f" in *.test.ts|*public*|*health*|*to-response*) continue ;; esac
+  case "$f" in *.test.ts|*.test.tsx|*public*|*health*|*to-response*) continue ;; esac
   if ! has_404_test_near "$f"; then
     echo "  ╳ $f lands with no test named for it that asserts a 404 (rule 28: cross-tenant not_found)" >&2
     status=1
