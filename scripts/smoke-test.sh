@@ -976,6 +976,10 @@ printf 'ALTER TABLE receipts DROP COLUMN amount;\n' > migrations/0003_contract_a
 git add migrations/0003_contract_amount.sql
 expect_ok "lifecycle guard passes the contract-step migration" bash scripts/check-data-lifecycle.sh
 git reset -q && rm -rf migrations
+# A mistyped mode ran as an empty staged scan and passed until 2026-12-21; now a usage error.
+for guard in check-pii-channels check-io-deadlines check-data-lifecycle check-identity check-isolation-tests; do
+  expect_tagged_red "unknown mode" "$guard refuses a mistyped mode (--All)" bash "scripts/$guard.sh" --All
+done
 
 mkdir -p src/infra/http
 printf 'export const route = (orgId: string): string => orgId;\n' > src/infra/http/invoices.ts

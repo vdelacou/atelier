@@ -24,6 +24,9 @@
 set -euo pipefail
 
 MODE="${1:-staged}"
+# An unknown mode is a typo, never the staged default: `--All` passed as an empty staged
+# scan until 2026-12-21 (exit 2, the usage error, so CI cannot mistake it for a finding).
+case "$MODE" in staged|--all) ;; *) echo "check-io-deadlines: unknown mode '$MODE' (expected one of: staged, --all)" >&2; exit 2 ;; esac
 
 # The source roots: src, and each packages/<app>/src of a workspace (the Next.js layout). Until
 # 2026-12-13 every mode read the root src alone, so a monorepo's code was never read.

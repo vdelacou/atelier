@@ -26,6 +26,9 @@
 set -euo pipefail
 
 MODE="${1:-staged}"
+# An unknown mode is a typo, never the staged default: `--All` passed as an empty staged
+# scan until 2026-12-21 (exit 2, the usage error, so CI cannot mistake it for a finding).
+case "$MODE" in staged|--all) ;; *) echo "check-data-lifecycle: unknown mode '$MODE' (expected one of: staged, --all)" >&2; exit 2 ;; esac
 
 # SQL is case-insensitive, so a lowercase statement is a statement (`delete from` in a
 # quoted query and `drop table` in a migration passed until 2026-09-27). The DDL is

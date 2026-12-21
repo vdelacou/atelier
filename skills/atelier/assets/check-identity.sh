@@ -42,6 +42,9 @@
 set -euo pipefail
 
 MODE="${1:-staged}"
+# An unknown mode is a typo, never the staged default: `--All` passed as an empty staged
+# scan until 2026-12-21 (exit 2, the usage error, so CI cannot mistake it for a finding).
+case "$MODE" in staged|--all|--history) ;; *) echo "check-identity: unknown mode '$MODE' (expected one of: staged, --all, --history)" >&2; exit 2 ;; esac
 
 # The declaration as git holds it, from the index (what the commit carries; in CI's fresh
 # checkout the index is HEAD). An untracked or unstaged worktree file is no declaration
