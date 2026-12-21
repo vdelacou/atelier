@@ -135,7 +135,7 @@ git reset -q && rm decision.md
 # Public blocks, private warns (2026-10-18): the same hit in a repository that declares
 # itself private is a warning that still names the rule.
 printf 'Decided by Ada Lovelace\n' > decision.md && git add decision.md
-mkdir -p .github && printf 'private\n' > .github/visibility
+mkdir -p .github && printf 'private\n' > .github/visibility && git add .github/visibility
 if bash scripts/check-identity.sh >"$LOG" 2>&1 && grep -q 'warning: .*hard rule 26' "$LOG"; then pass "identity guard warns, not blocks, in a private repository (rule 26)"
 else cat "$LOG"; fail "identity guard did not warn with the rule in a private repository (rule 26)"; fi
 git reset -q && rm decision.md .github/visibility && { rmdir .github 2>/dev/null || true; }

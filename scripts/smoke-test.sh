@@ -788,30 +788,63 @@ git reset -q && rm decision.md
 printf '* @adalovelace Ada Lovelace\n' > .github/CODEOWNERS && git add .github/CODEOWNERS
 expect_ok "identity guard exempts CODEOWNERS (rule 26)" bash scripts/check-identity.sh
 git reset -q && rm .github/CODEOWNERS
+# 2026-12-21: a denylist entry under four characters counted for nothing, the citation order
+# "Last, First" passed, and a name removed from the tree still shipped in history. Each is red
+# on its rule tag, so a formatting slip cannot pass for the gate.
+expect_tagged_red() { # desc, then the command
+  local desc="$1"; shift
+  if "$@" >"$LOG" 2>&1; then cat "$LOG"; fail "$desc (expected non-zero exit)"
+  elif grep -q 'hard rule 26' "$LOG"; then pass "$desc"
+  else cat "$LOG"; fail "$desc failed, but not on rule 26"; fi
+}
+printf 'built for IBM\n' > decision.md && git add decision.md
+expect_tagged_red "identity guard blocks a three-letter denylist entry (rule 26)" env IDENTITY_DENYLIST=IBM bash scripts/check-identity.sh
+git reset -q && rm decision.md
+printf 'driver: ibmdb2\n' > decision.md && git add decision.md
+expect_ok "identity guard matches a denylist entry as a whole word (rule 26)" env IDENTITY_DENYLIST=IBM bash scripts/check-identity.sh
+git reset -q && rm decision.md
+printf 'Author: Lovelace, Ada\n' > decision.md && git add decision.md
+expect_tagged_red "identity guard blocks the citation order Last, First (rule 26)" bash scripts/check-identity.sh
+git reset -q && rm decision.md
+HIST="$(mktemp -d)"
+(
+  cd "$HIST" && git init -q && git config user.name 'Ada Lovelace' && git config user.email 'ada@example.invalid'
+  printf '# by Ada Lovelace\n' > n.md && git add n.md && git commit -q -m 'docs: n'
+  printf '# by atelier\n' > n.md && git commit -q -am 'docs: neutral handle'
+)
+expect_ok "identity guard --all reads only today's tree (rule 26)" bash -c "cd '$HIST' && bash '$PWD/scripts/check-identity.sh' --all"
+expect_tagged_red "identity guard --history finds a name removed from the tree (rule 26)" bash -c "cd '$HIST' && bash '$PWD/scripts/check-identity.sh' --history"
+rm -rf "$HIST"
 # Public blocks, private warns (2026-10-18): a committed .github/visibility reading private
 # turns the same hit into a warning that still names the rule; CI's REPO_VISIBILITY
 # outranks the file; any other word in the file is public; and a file saying private on a
-# public host is red with no name planted at all.
+# public host is red with no name planted at all. The file counts once staged: an untracked
+# one is no declaration (2026-12-20), proven red first.
 printf '# Decided by Ada Lovelace\n' > decision.md && git add decision.md
 printf 'private\n' > .github/visibility
+if bash scripts/check-identity.sh >"$LOG" 2>&1; then cat "$LOG"; fail "identity guard took an untracked .github/visibility as the declaration (rule 26)"
+elif grep -q 'hard rule 26' "$LOG"; then pass "identity guard ignores an untracked visibility file (rule 26)"
+else cat "$LOG"; fail "identity guard failed, but not on rule 26"; fi
+rm .github/visibility
+printf 'private\n' > .github/visibility && git add .github/visibility
 if bash scripts/check-identity.sh >"$LOG" 2>&1 && grep -q 'warning: .*hard rule 26' "$LOG"; then pass "identity guard warns, not blocks, in a private repository (rule 26)"
 else cat "$LOG"; fail "identity guard did not warn with the rule in a private repository (rule 26)"; fi
 if REPO_VISIBILITY=public bash scripts/check-identity.sh >"$LOG" 2>&1; then cat "$LOG"; fail "identity guard let a file saying private outrank a public host (rule 26)"
 elif grep -q '.github/visibility says private' "$LOG"; then pass "identity guard takes the host's public answer over the file (rule 26)"
 else cat "$LOG"; fail "identity guard failed on a public host, but not on the stale file (rule 26)"; fi
-printf 'internal\n' > .github/visibility
+printf 'internal\n' > .github/visibility && git add .github/visibility
 if bash scripts/check-identity.sh >"$LOG" 2>&1; then cat "$LOG"; fail "identity guard warned on a file that does not say private (rule 26)"
 elif grep -q 'hard rule 26' "$LOG"; then pass "identity guard treats any other word in the file as public (rule 26)"
 else cat "$LOG"; fail "identity guard failed, but not on rule 26"; fi
-rm .github/visibility
+git rm -q --cached .github/visibility && rm .github/visibility
 if REPO_VISIBILITY=private bash scripts/check-identity.sh >"$LOG" 2>&1 && grep -q 'warning: .*hard rule 26' "$LOG"; then pass "identity guard warns when the host says private (rule 26)"
 else cat "$LOG"; fail "identity guard did not warn on a private host (rule 26)"; fi
 git reset -q && rm decision.md
-printf 'private\n' > .github/visibility
+printf 'private\n' > .github/visibility && git add .github/visibility
 if REPO_VISIBILITY=public bash scripts/check-identity.sh --all >"$LOG" 2>&1; then cat "$LOG"; fail "identity guard passed a stale private file on a public host (rule 26)"
 elif grep -q '.github/visibility says private' "$LOG"; then pass "identity guard fails a stale private file on a public host with no name planted (rule 26)"
 else cat "$LOG"; fail "identity guard failed, but not on the stale file (rule 26)"; fi
-rm .github/visibility
+git rm -q --cached .github/visibility && rm .github/visibility
 git config user.name 'atelier' && git config user.email 'atelier@example.invalid'
 printf 'name: atelier-smoke-fixture\n' > handle.md && git add handle.md
 expect_ok "identity guard treats a one-word git name as a handle (rule 26)" bash scripts/check-identity.sh
