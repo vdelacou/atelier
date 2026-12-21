@@ -5,7 +5,7 @@
 # head CI tested and delete its branch, so nobody presses merge and nothing lands red. A
 # workflow_run job always runs this file and the checkout from the default branch, never from the
 # pull request: the write token below never meets code a pull request can change. A draft, a fork,
-# and the repository variable LAND_ON_GREEN=off skip it.
+# a pull request a bot opened, and the repository variable LAND_ON_GREEN=off skip it.
 #
 # Actions are pinned to major tags for readability; pin to a commit SHA for supply-chain safety in
 # a real repo (canon 5.4).
@@ -16,6 +16,12 @@ on:
     types: [completed]
 permissions:
   contents: read
+# One land at a time: two runs could each pass the behind check, then both merge, the second onto a
+# base it was never tested on. A run queued behind another replaces any older queued one; the
+# replaced pull request is behind main once the first lands anyway, so it waits for a rebase.
+concurrency:
+  group: land
+  cancel-in-progress: false
 jobs:
   land:
     if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && vars.LAND_ON_GREEN != 'off'
