@@ -1,90 +1,68 @@
-# Plan: the council's five blockers and the ten known flaws in the rule 26 and 27 gates
+# PLAN: the council's 43 flaws and 23 nits
 
-Started 2026-12-20. Source: the audit council report (scratchpad `council/REPORT.md`, 5 blockers,
-43 flaws, 23 nits) and the role 9 patches and fixtures in scratchpad `council/known-flaws/`. The
-patches are drafts: each step re-derives its change on the live tree, never applies a patch blind.
-The 43 flaws and 23 nits are out of scope here; step 14 triages them into the next plan.
+Source: the 2026-12-21 council report (`skills/atelier-workspace/council-2026-12-21/REPORT.md`,
+gitignored, with the role patches beside it; the finding ids F1-F43 and
+N1-N23 below are its ids). The five blockers and the ten known flaws landed in PR #32; D4 was
+dropped in PR #33 (LESSONS.md, 2026-12-21).
+
+Rechecked on main 2026-12-21: F7 is down to `?discard=` (the count forms and `pageToken` pass);
+F6 is open (a multi-line `new URLSearchParams({` passes). Every other item is as reported and is
+re-probed at the start of its step (Writing a gate: probe before doctrine).
 
 ## Decisions the owner makes first
 
-0. [x] Answered 2026-12-21: D1, D2, D3, D5 as recommended. D4 scrub approved in principle; the
-   exact rewrite and force push are confirmed again at the time (rule 25). D6 drafted in step 9.
-   Each answered in this file before the step that needs it:
-   - D1 (flaw 3). A surname alone: stays a review duty (recommended, documented as such next to
-     the lone first name), or a match on the git name's last word.
-   - D2 (flaw 4). Derive the employer from the committer's email domain: no (recommended, it
-     blocks a google.com committer on `https://www.google.com/maps`); the doctrine tells the owner
-     to put the internal domain in `IDENTITY_DENYLIST` instead.
-   - D3 (flaw 6). Where `--history` runs: a named step of the pre-public checklist in
-     workflow.md (recommended), or also CI.
-   - D4 (flaw 6). Commit f442472 holds a name in `.claude/LESSONS.md`: scrub it with a
-     `git filter-repo` rewrite and force push, or leave it. The owner's call alone (rule 25).
-     Dropped 2026-12-21 by the owner, after reading the exact commands: the address is already
-     public as the author of 456 commits (metadata, allowed by rule 26), GitHub keeps the old
-     commits reachable by hash and through merged pull request refs without a support purge, and
-     the rewrite would re-hash 484 commits and 11 tags and orphan the `@430c740` citations. The one
-     `--history` hit on f442472 is the accepted exception (LESSONS.md, 2026-12-21).
-   - D5 (B4). An empty PIT report on a narrowed run: pass when every targeted class produced
-     zero mutations (recommended), the full sweep keeps failing on empty.
-   - D6 (B5). Adopt mode: which whole-tree hook gates are held, and how each is restored.
+Answered 2026-12-21: E1-E6 all as recommended (the first option of each).
+- E1 (F23). The ruleset requires no status check, yet the docs call CI the required merge check.
+  Reword CI as the alarm after a direct push, and ship an opt-in `required_status_checks` variant
+  that check-host verifies (recommended); or require the check by default (breaks step 1's
+  commit-to-main).
+- E2 (F20). Rule 21 says lint-enforced but bans no `fetch`, `process.env` or i18n call. Add the
+  lint selectors with red atoms (recommended); or relabel those parts review-only.
+- E3 (F43, F42). Bot PRs land with no human review, and a late check strands a PR. Exclude bot
+  authors from land (recommended, Dependabot still gets CI); re-fire land on `check_suite` too.
+- E4 (F16). The Java redaction filter is prescribed but not shipped. Ship
+  `RedactingLogFilter.java` with a smoke assertion (recommended); or drop the prescription.
+- E5 (F27, N1). Lockfiles break gate 1's 300 lines. Count a lockfile as one file and 0 lines, and
+  a deletion as a file (recommended); or name the bypass slices in greenfield step 9.
+- E6 (N7). Gradle: say Maven only, everywhere (recommended); or document a Gradle path.
 
-## Steps (one commit each unless noted; <=10 files, <=300 lines)
+## Steps (one PR each; commits <=10 files, <=300 lines; a red fixture per gate change)
 
-1. [x] Identity gate, flaws 1, 3, 5, 6 (`check-identity.sh`): denylist entries of any length
-   (the 4-char floor stays for git names), "Last, First" order, the hook reads the index's
-   `.github/visibility` and asks `gh repo view` when it says private, `--history` mode.
-   Done when the identity fixture passes 10/10 red and the allowed cases stay green, and the red
-   cases are in smoke-test.sh (the gate is one shared script), grepping `hard rule 26`; the Next
-   and Java smoke tests stage the visibility file. (Code done 2026-12-21; fixture 10/10, the
-   original misses 4; the email-domain part of the draft dropped per D2.)
-2. [x] CI passes `IDENTITY_DENYLIST: ${{ secrets.IDENTITY_DENYLIST }}` (flaw 2, a secret so the
-   log masks the names) in `ci.yml`, `ci-next.yml`, `ci-java.yml` and this repo's ci.yml; the
-   doctrine says fork PRs see no secret. `check-workflow-assets.sh` check 5 fails an identity step
-   without both inputs. Done when its selftest is red on the old shape and the assets pass.
-   (Code done 2026-12-21; selftest and assets green, red on HEAD's ci.yml.)
-3. [x] PII gate, flaws 7, 8, 10, plus B1 for this guard: `name` and `_`/`-` separated forms,
-   nested parens and concatenation in log calls, Java `infof`/SLF4J messages, and the `app` and
-   `packages/*/app` roots and pathspecs. Close the three false alarms the chair reproduced
-   (`emailsSent`, `addresses.size()`, `rotatedTokens`) and keep `?filename=`, `?pageToken=` green.
-   Done when the PII fixture is fully red, the false-alarm cases are green, and the smoke tests
-   carry a `packages/web/app/api/` red case grepping `(rule 27)`.
-4. [x] B1 for `check-io-deadlines.sh` and `check-data-lifecycle.sh`: the same `app` roots.
-   Done when a fetch without a deadline and a hard delete under `packages/web/app/api/` fail both
-   modes, in smoke-test.sh and smoke-test-next.sh.
-5. [x] Flaw 9, the redactor: recursive walk, suffix matching (`*email`, `*phone`, `*name`), in
-   `security.md` and `bun-typescript.md`; the Java redaction filter wording in `java-quarkus.md`.
-   Done when the redact fixture prints ok, `check-citations.py --reanchor` has run and the owner
-   has read the changed evidence before `--lock`.
-6. [x] B2, isolation guard: `--all` lists candidates with `git ls-files`, the route pattern takes
-   an optional `packages/<app>/` prefix and the `app/api/` globs, wired into the Next server
-   sub-variant (hook, ci-next, smoke red). Done when a workspace route with no 404 test fails
-   both modes and `--selftest` has a workspace case.
-7. [x] B3, Java suppression ban: `git ls-files '*.java'` under any `src/`, match the fully
-   qualified and spaced forms. Done when fully qualified, spaced and submodule red fixtures fail
-   in smoke-test-java.sh.
-8. [x] B4, per D5: a flag on `check-pit-score.py` used only by `pit-changed.sh`. Done when a
-   record-only change passes the narrowed run and an empty report still fails the sweep, both in
-   smoke-test-java.sh.
-9. [x] B5, per D6: atelier-review-me adopt mode names each whole-tree hook gate per variant, how
-   it is held, and the step that restores it. Done when the adopt walk-through has no slice that
-   no hook can pass.
-10. [x] Cascade: workflow.md (Commit identity, Discipline tripwires), then atelier-greenfield,
-    atelier-review-me, atelier-distill, atelier-grill-me swept for stale echoes, SKILL.md last
-    (references before the SKILL.md that cites them).
-    Done when a grep for the old gate behaviour finds no echo.
-11. [x] Fast gates green: `check-no-em-dash.sh`, `validate-frontmatter.ts`, `check-citations.py`,
-    `check-matrix-drift.py`, `check-workflow-assets.sh`, each `--selftest`.
-12. [ ] The three smoke tests pass end to end (Java needs JDK 21+ and mvn); tier 1 conformance
-    if a doctrine file changed (`CONFORMANCE_SINCE=da6491e`).
-13. [ ] The owner approves the commits, then the push and the PR, each separately; it lands.
-14. [ ] Triage the council's 43 flaws and 23 nits into the next PLAN.md.
+1. [ ] Shared tripwires: F1 io-deadlines window, F2 data-lifecycle idioms and `.tsx`, F6
+   multi-line URLSearchParams, F7 `discard`, F8 `src/lib` for Next, N23 unknown mode exits 2 in
+   all seven gates. Done: each case red in its gate's selftest and the matching smoke test, green
+   twin beside it; smoke-test.sh and smoke-test-next.sh pass.
+2. [ ] Hook honesty: F3 CI drops the Merge/Revert/fixup exemptions, F4 staged manifests read
+   with `git show :path`, F5 isolation test anchored to the route's directory or package, N2
+   a `sh` fence under Verify fails. Done: a red fixture each, through the hook.
+3. [ ] Java gates: F10 ArchUnit transitive and infra-to-use-cases rules, F11 java.io constructor
+   bans, F12 PMD method references, F13 `@TestMethodOrder` tripwire, F14 Mockito exclusion
+   allowed, N5 red proofs grep the tag, N6 SNAPSHOT under `<extensions>`. Done: smoke-test-java
+   green in CI (no mvn here), each red case greps its tag.
+4. [ ] Java bootstrap: F9 one `app.package` property, F15 quarkus-maven-plugin plus a
+   `quarkus-run.jar` assertion, N4 README in the checklist, E4. Done: the Java checklist followed
+   end to end in a scratch dir by CI's smoke test.
+5. [ ] Next: F17 bundle budget on `.next/static/chunks`, F18 check-docs accepts `--filter`, F19
+   variant-aware hooksPath, F21 client logger redaction, E2, N8 workspace layout in the smoke
+   test, N9. Done: smoke-test-next green with the server sub-variant.
+6. [ ] Landing: F38 concurrency group (check-workflow-assets requires it), F39 PR lookup fails
+   closed, F40 legacy statuses, F41 fork guard required and head repo checked, E3, N18 bypass
+   actors. Done: land-on-green selftest red cases for F39 and F41.
+7. [ ] Bun bootstrap: F32 Result helpers and Winston adapter ship with tests, F33 sweep uses
+   `--force`, F34 `bun add winston`, F35 prettier-clean snippets and index.ts removed, F37
+   `--chmod=+x`, F29 drop bun init's CLAUDE.md, F36 red proof via `--selftest`, N20, E5. Done:
+   smoke-test.sh follows the checklist's real result.ts, not a cut-down copy.
+8. [ ] Doctrine text: F22 ai.md runner fails closed, F23 per E1, F24 GOOD examples as injected
+   Result adapters, F25 `redirect: 'manual'`, F26 "any hard rule", N10, N11, N12. Done:
+   citations reanchored, owner reads and locks; tier 1 conformance after.
+9. [ ] Companions: F28 adopt holds ci.yml's gates too, F30 review-me map, F31 gate-file list,
+   N13, N14, N15 em dashes (then trigger eval), N16, N17, N21, N22, E6. Done: cascade swept,
+   frontmatter valid, trigger eval for greenfield.
+
+Order: 1, 2 first (no decision needed, widest reach); 3-7 as decisions land; 8, 9 last since they
+cite the gates the earlier steps change.
 
 ## State on 2026-12-21 (resume here)
 
-- Steps 1-11 done on branch `fix/council-gates`, nine commits, each passing the repo hook; the
-  owner delegated the citation read and the step 9 review in this session.
-- Step 12: smoke-test.sh (190 checks) and smoke-test-next.sh (68) pass end to end; smoke-test-java.sh
-  cannot run here (no mvn), so CI is its first run. Tier 1 conformance not yet run.
-- Step 13: done. PR #32 passed all 11 CI jobs (the Java smoke test's first run included) and
-  `land.yml` merged it on 2026-12-21. D4 dropped (above).
-- Owner action outside the repo: the `IDENTITY_DENYLIST` repository secret on GitHub.
+- Plan committed; E1-E6 answered. Step 1 in progress on branch `fix/council-flaws-1`.
+- Owner action outside the repo: the `IDENTITY_DENYLIST` repository secret.
