@@ -970,7 +970,7 @@ git reset -q
 # The window (2026-12-21): a bare `signal:` passed, so `signal: ctl.signal`, which never
 # fires, was a deadline, and a covered call within 8 lines covered an uncovered one; the
 # signal declared above the call (`const signal = AbortSignal.timeout(...)`) was red.
-expect_tagged_red() { # tag, desc, then the command: red on the rule's own tag, never on a slip
+expect_red_on() { # tag, desc, then the command: red on the rule's own tag, never on a slip
   local tag="$1" desc="$2"; shift 2
   if "$@" >"$LOG" 2>&1; then cat "$LOG"; fail "$desc (expected non-zero exit)"
   elif grep -qF "$tag" "$LOG"; then pass "$desc"
@@ -978,11 +978,11 @@ expect_tagged_red() { # tag, desc, then the command: red on the rule's own tag, 
 }
 printf 'const ctl = new AbortController();\nexport const f = (): Promise<Response> => fetch("https://svc.test/x", { signal: ctl.signal });\n' > src/infra/ctl-signal.ts
 git add src/infra/ctl-signal.ts
-expect_tagged_red "(rule 29)" "deadline guard blocks a signal that carries no timeout (rule 29)" bash scripts/check-io-deadlines.sh
+expect_red_on "(rule 29)" "deadline guard blocks a signal that carries no timeout (rule 29)" bash scripts/check-io-deadlines.sh
 git reset -q && rm src/infra/ctl-signal.ts
 printf 'export const f = (): Promise<Response> => fetch("https://svc.test/a");\nexport const g = (): Promise<Response> => fetch("https://svc.test/b", { signal: AbortSignal.timeout(2_000) });\n' > src/infra/neighbour.ts
 git add src/infra/neighbour.ts
-expect_tagged_red "(rule 29)" "deadline guard does not let a neighbour's deadline cover a call (rule 29)" bash scripts/check-io-deadlines.sh
+expect_red_on "(rule 29)" "deadline guard does not let a neighbour's deadline cover a call (rule 29)" bash scripts/check-io-deadlines.sh
 git reset -q && rm src/infra/neighbour.ts
 printf 'export const f = (): Promise<Response> => {\n  const signal = AbortSignal.timeout(2_000);\n  return fetch("https://svc.test/x", { signal });\n};\n' > src/infra/signal-above.ts
 git add src/infra/signal-above.ts
@@ -1031,15 +1031,15 @@ git reset -q
 # with no COLUMN keyword all passed; a dropped constraint loses no data and stays green.
 printf 'export const rm = async (id: string): Promise<void> => { await tx.delete(orders); };\n' > src/use-cases/tx-delete.ts
 git add src/use-cases/tx-delete.ts
-expect_tagged_red "(rule 30" "lifecycle guard blocks a hard delete inside a transaction (rule 30)" bash scripts/check-data-lifecycle.sh
+expect_red_on "(rule 30" "lifecycle guard blocks a hard delete inside a transaction (rule 30)" bash scripts/check-data-lifecycle.sh
 git reset -q && rm src/use-cases/tx-delete.ts
 printf 'ALTER TABLE receipts DROP amount;\n' > migrations/0004_drop_amount.sql
 git add migrations/0004_drop_amount.sql
-expect_tagged_red "(rule 30" "lifecycle guard blocks DROP with no COLUMN keyword (rule 30)" bash scripts/check-data-lifecycle.sh
+expect_red_on "(rule 30" "lifecycle guard blocks DROP with no COLUMN keyword (rule 30)" bash scripts/check-data-lifecycle.sh
 git reset -q && rm migrations/0004_drop_amount.sql
 printf 'export const up = async (db: Db): Promise<void> => { await db.schema.alterTable("receipts").dropColumn("amount").execute(); };\n' > migrations/0004_drop_amount.ts
 git add migrations/0004_drop_amount.ts
-expect_tagged_red "(rule 30" "lifecycle guard blocks a Kysely dropColumn (rule 30)" bash scripts/check-data-lifecycle.sh
+expect_red_on "(rule 30" "lifecycle guard blocks a Kysely dropColumn (rule 30)" bash scripts/check-data-lifecycle.sh
 git reset -q && rm migrations/0004_drop_amount.ts
 printf 'ALTER TABLE receipts DROP CONSTRAINT receipts_order_fk;\n' > migrations/0004_drop_fk.sql
 git add migrations/0004_drop_fk.sql
@@ -1047,7 +1047,7 @@ expect_ok "lifecycle guard passes a dropped constraint (rule 30)" bash scripts/c
 git reset -q && rm -rf migrations
 # A mistyped mode ran as an empty staged scan and passed until 2026-12-21; now a usage error.
 for guard in check-pii-channels check-io-deadlines check-data-lifecycle check-identity check-isolation-tests; do
-  expect_tagged_red "unknown mode" "$guard refuses a mistyped mode (--All)" bash "scripts/$guard.sh" --All
+  expect_red_on "unknown mode" "$guard refuses a mistyped mode (--All)" bash "scripts/$guard.sh" --All
 done
 
 mkdir -p src/infra/http
@@ -1126,6 +1126,12 @@ printf 'test -f package.json\nbash scripts/check-package-json.sh   # gate 2 is g
 expect_ok "docs-check runs a Verify block of entry points (a path check, a scripts/ file, a package script)" bash scripts/check-docs.sh README.md
 printf 'test -f a-path-the-readme-claims-but-is-gone.ts\n' | verify_readme
 expect_err "docs-check fails when a documented path is gone" bash scripts/check-docs.sh README.md
+# A Verify fence labelled sh was never read, so a broken command passed as "nothing to run"
+# (2026-12-21): sh is read now, and a fence nothing runs (no label, console) fails by its label.
+printf '# fixture\n\n## Verify\n```sh\ntest -f a-path-the-readme-claims-but-is-gone.ts\n```\n' > README.md
+expect_err "docs-check reads a sh-fenced Verify block" bash scripts/check-docs.sh README.md
+printf '# fixture\n\n## Verify\n```console\n$ bun test\n```\n' > README.md
+expect_red_on "is not a shell block" "docs-check fails a Verify fence nothing runs" bash scripts/check-docs.sh README.md
 printf 'bun run a-script-that-was-renamed\n' | verify_readme
 expect_err "docs-check refuses a package script that no longer exists" bash scripts/check-docs.sh README.md
 printf 'bash scripts/not-there.sh\n' | verify_readme
