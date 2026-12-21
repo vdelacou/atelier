@@ -691,6 +691,7 @@ cp <skill>/assets/check-disciplines.sh   scripts/check-disciplines.sh
 cp <skill>/assets/check-pii-channels.sh  scripts/check-pii-channels.sh
 cp <skill>/assets/check-io-deadlines.sh  scripts/check-io-deadlines.sh
 cp <skill>/assets/check-data-lifecycle.sh scripts/check-data-lifecycle.sh
+cp <skill>/assets/check-isolation-tests.sh scripts/check-isolation-tests.sh   # rule 28, only where tenants or owners exist: call it after check-disciplines.sh in the pre-commit script and with --all in CI; it reads app/api/**/route.ts in every workspace, and route.test.ts beside a handler asserts the cross-tenant 404
 cp <skill>/assets/check-reply.py         scripts/check-reply.py
 mkdir -p .claude && cp <skill>/assets/claude-settings.json .claude/settings.json   # the reply gate; merge its Stop entry if the file exists
 chmod +x scripts/*.sh

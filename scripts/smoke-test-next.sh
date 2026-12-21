@@ -192,6 +192,33 @@ if bash scripts/check-disciplines.sh >"$LOG" 2>&1; then cat "$LOG"; fail "discip
 elif grep -q 'rule 27' "$LOG"; then pass "discipline wrapper blocks a personal-data query string (rule 27)"
 else cat "$LOG"; fail "discipline wrapper failed, but not on rule 27"; fi
 git reset -q && rm src/lib/leak.ts
+# 2026-12-21: an App Router handler lives in app/, beside src/, and the guards read src/ alone.
+mkdir -p app/api/u
+printf 'export const GET = (u: { email: string }): void => logger.info(`lookup ${u.email}`);\n' > app/api/u/route.ts && git add app/api/u/route.ts
+if bash scripts/check-disciplines.sh >"$LOG" 2>&1; then cat "$LOG"; fail "discipline wrapper never read an app/ route handler (rule 27)"
+elif grep -q 'rule 27' "$LOG"; then pass "discipline wrapper reads an app/ route handler (rule 27)"
+else cat "$LOG"; fail "discipline wrapper failed on the app/ handler, but not on rule 27"; fi
+git reset -q && rm -r app/api
+mkdir -p app/api/u
+for planted in '29|a fetch with no deadline|export const GET = async (): Promise<Response> => fetch("https://x.example/a");' \
+               '30|a hard delete|export const DELETE = async (): Promise<unknown> => db.delete(users);'; do
+  rule="${planted%%|*}"; rest="${planted#*|}"; what="${rest%%|*}"; code="${rest#*|}"
+  printf '%s\n' "$code" > app/api/u/route.ts && git add app/api/u/route.ts
+  if bash scripts/check-disciplines.sh >"$LOG" 2>&1; then cat "$LOG"; fail "discipline wrapper passed $what in an app/ route handler (rule $rule)"
+  elif grep -q "rule $rule" "$LOG"; then pass "discipline wrapper blocks $what in an app/ route handler (rule $rule)"
+  else cat "$LOG"; fail "discipline wrapper failed on $what, but not on rule $rule"; fi
+  git reset -q && rm app/api/u/route.ts
+done
+# Rule 28, opt-in where owners exist (nextjs-monorepo.md): the guard reads an App Router handler.
+cp "$REPO_ROOT/skills/atelier/assets/check-isolation-tests.sh" scripts/
+printf 'export const GET = (): Response => new Response(null);\n' > app/api/u/route.ts && git add app/api/u/route.ts
+if bash scripts/check-isolation-tests.sh >"$LOG" 2>&1; then cat "$LOG"; fail "isolation guard passed an app/ route handler with no 404 test (rule 28)"
+elif grep -q 'rule 28' "$LOG"; then pass "isolation guard blocks an app/ route handler with no 404 test (rule 28)"
+else cat "$LOG"; fail "isolation guard failed on the app/ handler, but not on rule 28"; fi
+printf "test('another owner gets 404', () => { expect(404).toBe(404); });\n" > app/api/u/route.test.ts && git add app/api/u/route.test.ts
+expect_ok "isolation guard passes the handler with its 404 test (rule 28)" bash scripts/check-isolation-tests.sh
+git reset -q && rm app/api/u/route.ts app/api/u/route.test.ts scripts/check-isolation-tests.sh
+rm -r app/api
 
 # The CI workflow (2026-09-08; before, this variant shipped none). Actions do not run
 # here: the asset is copied as the CI section says and its gates are checked as text;

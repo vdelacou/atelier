@@ -41,7 +41,9 @@ CONTRACT_PATHS='^[^:]*[Cc]ontract'
 
 # The source roots: src, and each packages/<app>/src of a workspace (the Next.js layout). Until
 # 2026-12-13 every mode read the root src alone, so a monorepo's code was never read.
-src_roots() { for r in src packages/*/src; do [ -d "$r" ] && echo "$r"; done; true; }
+# The Next.js App Router's app/ and packages/<app>/app are roots too (a route handler deletes there);
+# until 2026-12-21 they were never read.
+src_roots() { for r in src packages/*/src app packages/*/app; do [ -d "$r" ] && echo "$r"; done; true; }
 
 staged_added() { # $@ = path globs; header-aware, so an added line starting with `+` is read
   git diff --cached -U0 -- "$@" \
@@ -56,7 +58,7 @@ if [ "$MODE" = "--all" ]; then
   # shellcheck disable=SC2086 # the roots hold no space: src and packages/<app>/src
   hits=$([ -z "$roots" ] || grep -rEn "$HARD_DELETE" --include='*.ts' --include='*.java' $roots 2>/dev/null || true)
 else
-  hits=$(staged_added 'src/' 'packages/*/src/*' | grep -E "$HARD_DELETE" || true)
+  hits=$(staged_added 'src/' 'packages/*/src/*' 'app/' 'packages/*/app/*' | grep -E "$HARD_DELETE" || true)
 fi
 hits=$(echo "$hits" | grep -v -E "$TEST_PATHS" | grep -v -E "$EXEMPT_PATHS" | grep -v '^$' || true)
 if [ -n "$hits" ]; then

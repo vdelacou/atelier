@@ -28,14 +28,18 @@ MODE="${1:-staged}"
 # The source roots: src, and each packages/<app>/src of a workspace (the Next.js layout). Until
 # 2026-12-13 every mode read the root src alone, so a monorepo's code was never read.
 src_roots() { for r in src packages/*/src; do [ -d "$r" ] && echo "$r"; done; true; }
+# The Next.js App Router's app/ (route handlers, server pages) sits beside src/ and is read whole: it
+# is where a Next server calls out. Until 2026-12-21 a fetch there was never read.
+app_roots() { for r in app packages/*/app; do [ -d "$r" ] && echo "$r"; done; true; }
 
 candidate_files() {
   if [ "$MODE" = "--all" ]; then
     { for r in $(src_roots); do find "$r/infra" -type f \( -name '*.ts' -o -name '*.tsx' \) 2>/dev/null; done;
+      for r in $(app_roots); do find "$r" -type f \( -name '*.ts' -o -name '*.tsx' \) 2>/dev/null; done;
       find src/main/java -type f -name '*.java' -path '*infra*' 2>/dev/null; } || true
   else
     git diff --cached --name-only --diff-filter=ACMR 2>/dev/null \
-      | grep -E '^(packages/[^/]+/)?src/(infra/.*\.(ts|tsx)|main/java/.*infra.*\.java)$' || true
+      | grep -E '^(packages/[^/]+/)?(src/(infra/.*\.(ts|tsx)|main/java/.*infra.*\.java)|app/.*\.(ts|tsx))$' || true
   fi
 }
 
