@@ -95,6 +95,21 @@ if [ "$MODE" = "--selftest" ]; then
   mkdir -p billing/src/test/java/b/api
   printf 'class InvoiceResourceTest {\n  @Test void crossTenant() { assertEquals(404, 404); }\n}\n' > billing/src/test/java/b/api/InvoiceResourceTest.java
   expect 0 "--all, the Next handler and the module resource with their 404 tests" --all
+  # 2026-12-21: a test vouches only beside its route, named with the route's whole basename
+  repo h; rm -r src; mkdir -p app/api/invoices app/api/orders app/api/orders/x
+  printf 'export const GET = 1;\n' > app/api/orders/route.ts
+  t404 app/api/invoices/route.test.ts h; git add app/api/invoices/route.test.ts app/api/orders/route.ts
+  expect 1 "staged Next route, a same-name test staged beside another route"
+  t404 app/api/orders/x/route.test.ts h2
+  expect 1 "--all, a nested route's test does not vouch for its parent" --all
+  repo i; rm -r src; mkdir -p src/main/java/app/api src/test/java/app/api src/test/java/app/other
+  printf 'class InvoiceResource {}\n' > src/main/java/app/api/InvoiceResource.java
+  printf 'class InvoiceLineTest {\n  @Test void t() { assertEquals(404, 404); }\n}\n' > src/test/java/app/api/InvoiceLineTest.java
+  expect 1 "--all, a Java test sharing only the stem (InvoiceLineTest)" --all
+  printf 'class InvoiceResourceTest {\n  @Test void t() { assertEquals(404, 404); }\n}\n' > src/test/java/app/other/InvoiceResourceTest.java
+  expect 1 "--all, a Java test of the name in another package" --all
+  mv src/test/java/app/other/InvoiceResourceTest.java src/test/java/app/api/
+  expect 0 "--all, the Java test in the mirrored package" --all
   [ "$fails" -eq 0 ] || exit 1
   echo "check-isolation-tests selftest: ok"
   exit 0
@@ -122,26 +137,34 @@ asserts_404() { # stdin = a test file's content; exit 0 when a test block carrie
 }
 
 has_404_test_near() { # $1 = route file
-  local dir base stem t
+  local dir base mirror="" t
   dir=$(dirname "$1")
   base=$(basename "$1")
   base="${base%.*}"
-  stem="${base%Resource}"
-  # Same-dir tests and the mirrored Java test tree, named for the route. The matches land in a
-  # variable, never in a pipeline that ends in grep -q: until 2026-12-13 both failed a correct
-  # route under pipefail. find on an absent src/test (every TypeScript repo) exits 1, and grep -q
-  # closed the pipe at the first match, so a second matching test died on SIGPIPE (141).
-  local found staged testroot=src/test
-  # a Java module's tests sit beside its own src/main (billing/src/main -> billing/src/test)
-  case "$1" in *src/main/java/*) testroot="${1%%src/main/java/*}src/test" ;; esac
-  found=$({ find "$dir" -type f \( -name "*${base}*.test.ts" -o -name "*${base}*.test.tsx" \) 2>/dev/null || true
-    find "$testroot" -type f -name "*${stem}*.java" 2>/dev/null || true; } | sort -u \
+  # A test vouches for a route only beside it: in the route's own directory (TypeScript, Next), or
+  # in the mirrored test package of a Java module (billing/src/main/java/com/x/api ->
+  # billing/src/test/java/com/x/api), named with the route's whole basename (isolation.md:
+  # InvoiceResourceTest for InvoiceResource). Until 2026-12-21 any staged test of the same name
+  # anywhere passed (invoices/route.test.ts for orders/route.ts), the search reached nested routes,
+  # and a Java stem matched any class that began with it (InvoiceLineTest for InvoiceResource).
+  case "$dir" in */src/main/java/*|src/main/java/*) mirror="${dir/src\/main\/java/src\/test\/java}" ;; esac
+  # The matches land in a variable, never in a pipeline that ends in grep -q: until 2026-12-13 a
+  # find on an absent folder and grep -q's early exit both failed a correct route under pipefail.
+  local found staged
+  found=$({ find "$dir" -maxdepth 1 -type f \( -name "*${base}*.test.ts" -o -name "*${base}*.test.tsx" \) 2>/dev/null || true
+    [ -z "$mirror" ] || find "$mirror" -maxdepth 1 -type f -name "*${base}*.java" 2>/dev/null || true; } | sort -u \
     | while IFS= read -r t; do if [ -f "$t" ] && asserts_404 < "$t"; then echo "$t"; fi; done)
   [ -n "$found" ] && return 0
-  # staged test files named for the route (not yet on disk under a commit)
-  staged=$({ git diff --cached --name-only 2>/dev/null || true; } \
-    | { grep -E "(${base}[^/]*\.test\.tsx?|${stem}[^/]*\.java)$" || true; } \
-    | while IFS= read -r t; do if git show ":$t" 2>/dev/null | asserts_404; then echo "$t"; fi; done)
+  # staged test files beside the route (not yet on disk under a commit); compared as strings, since
+  # a Next route path carries regex characters ([id])
+  staged=$({ git diff --cached --name-only 2>/dev/null || true; } | while IFS= read -r t; do
+      case "$(dirname "$t")/$(basename "$t")" in
+        "$dir/"*"$base"*.test.ts|"$dir/"*"$base"*.test.tsx) [ "$(dirname "$t")" = "$dir" ] || continue ;;
+        "$mirror/"*"$base"*.java) [ -n "$mirror" ] && [ "$(dirname "$t")" = "$mirror" ] || continue ;;
+        *) continue ;;
+      esac
+      if git show ":$t" 2>/dev/null | asserts_404; then echo "$t"; fi
+    done)
   [ -n "$staged" ]
 }
 
