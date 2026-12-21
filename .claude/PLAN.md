@@ -28,7 +28,7 @@ Answered 2026-12-21: E1-E6 all as recommended (the first option of each).
 
 ## Steps (one PR each; commits <=10 files, <=300 lines; a red fixture per gate change)
 
-1. [ ] Shared tripwires: F1 io-deadlines window, F2 data-lifecycle idioms and `.tsx`, F6
+1. [x] Shared tripwires: F1 io-deadlines window, F2 data-lifecycle idioms and `.tsx`, F6
    multi-line URLSearchParams, F7 `discard`, F8 `src/lib` for Next, N23 unknown mode exits 2 in
    all seven gates. Done: each case red in its gate's selftest and the matching smoke test, green
    twin beside it; smoke-test.sh and smoke-test-next.sh pass.
@@ -64,5 +64,7 @@ cite the gates the earlier steps change.
 
 ## State on 2026-12-21 (resume here)
 
-- Plan committed; E1-E6 answered. Step 1 in progress on branch `fix/council-flaws-1`.
+- Plan committed; E1-E6 answered. Step 1 done on branch `fix/council-flaws-1` (three commits;
+  smoke-test.sh 204 checks, smoke-test-next.sh 69, both green); push and PR wait on the owner.
+  N23 covered six gates, not seven: the wrapper check-disciplines.sh passes its argument through.
 - Owner action outside the repo: the `IDENTITY_DENYLIST` repository secret.
