@@ -57,6 +57,9 @@ jobs:
         env:
           # the host's own answer: rule 26 blocks in a public repository, warns in a private one
           REPO_VISIBILITY: ${{ github.event.repository.private && 'private' || 'public' }}
+          # employer and client names (rule 26): a repository secret, never a tracked file; a secret
+          # also masks the name in this log. Unset, the gate prints a notice that it checked none.
+          IDENTITY_DENYLIST: ${{ secrets.IDENTITY_DENYLIST }}
         run: bash scripts/check-identity.sh --all
       - name: discipline tripwires (rules 27, 29, 30, the whole tree)
         run: bash scripts/check-disciplines.sh --all
