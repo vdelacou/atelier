@@ -365,12 +365,12 @@ This is the **Bun-script variant's** mechanism. The Next.js monorepo uses `simpl
 | # | Gate | Purpose | Typical time |
 |:--:|:---|:---|:--:|
 | 1 | `scripts/check-commit-size.sh` | <=10 files AND <=300 lines | <1s |
-| 2 | `scripts/check-package-json.sh` | no `"latest"` / `"*"` / bare dist-tag (rule 19); no foreign lockfile, no `scripts` entry calling `node`, `npm`, `npx`, `pnpm`, `yarn` or `vite` directly (rule 5) | <1s |
+| 2 | `scripts/check-package-json.sh` | each manifest as staged (the file on disk when untracked): no `"latest"` / `"*"` / bare dist-tag (rule 19); no foreign lockfile, no `scripts` entry calling `node`, `npm`, `npx`, `pnpm`, `yarn` or `vite` directly (rule 5) | <1s |
 | 3 | `gitleaks git --staged --pre-commit` | secret scan on the staged diff, inline allow comments ignored | ~50ms |
 | 4 | `scripts/check-identity.sh` | no person, employer or client named in the staged lines (rule 26; a warning in a private repository) | <1s |
 | 5 | `scripts/check-disciplines.sh` | the core discipline tripwires on the staged lines: personal data channels, IO deadlines, data lifecycle (rules 27, 29, 30; Discipline tripwires below) | <1s |
-| 6 | `bun run lint:staged` | ESLint on the staged TS files only | ~1-2s |
-| 7 | `bun run typecheck` | `tsc --noEmit` clean | seconds |
+| 6 | `bun run lint:staged` | ESLint on the staged TS files only, a file with unstaged edits linted from its staged content | ~1-2s |
+| 7 | `bun run typecheck` | `tsc --noEmit` clean, in place when the working tree matches the index, else on an export of the index inside `.git` | seconds |
 
 Every gate here is O(staged files) or O(1). Typecheck is the one that grows with the whole codebase; if it exceeds the hook budget on your repo, move it to CI too. Never add the test suite, coverage, or mutation to the hook.
 
