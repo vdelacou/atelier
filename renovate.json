@@ -2,5 +2,12 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended"
+  ],
+  "packageRules": [
+    {
+      "description": "Test data of the distill eval: its versions stay fixed",
+      "matchFileNames": ["scripts/distill-eval/fixture/**"],
+      "enabled": false
+    }
   ]
 }

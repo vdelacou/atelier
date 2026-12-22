@@ -101,6 +101,11 @@ cite the gates the earlier steps change.
   `server.ts`, since the archetype's route table lives there; the doc and the selftest now say so.
 - N19 closed on the same branch: the canary asks OSV.dev about the Java pins, the owner's choice of
   2026-12-22. The npm advisory endpoint answers log4j-core 2.14.1 with an empty 200, so it cannot.
+- Renovate leaves `scripts/distill-eval/fixture/**` alone (a disabled packageRule; the owner closed PR #35).
+  Not `ignorePaths`: it is not mergeable, so it would replace the preset's own list.
+- The owner's other answers of 2026-12-22: once the open pull requests have merged, apply the ruleset to
+  this repository (`check-host.py --apply --yes`). Then prepare release 2.10.0, the full tier 2
+  conformance pass first, and ask before publishing.
 - Standing approval from the owner, 2026-12-22: commit, push and open the pull request for the rule 26
   change and for each remaining step (3, 4, 5, 7, 8, 9) without asking each time, one pull request per
   step, landing on green CI. Stop and ask when a step needs an owner's decision or goes beyond this
