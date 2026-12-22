@@ -38,7 +38,7 @@ upstream moves independently of your diff, and degrades when it cannot check, sa
 Two tiers, one rule: the record changes in the same commit as the code it explains, so it cannot drift.
 
 - **Every significant decision** gets a `[decision]` entry in `.claude/LESSONS.md` (the title line plus the few sentences `references/lessons.md` asks for) (append-only; superseded by a newer entry when it changes). This is the index and stays the default (`references/lessons.md`).
-- **Decisions with rejected alternatives and a reversal path worth keeping** (a vendor, a storage engine, a deliberate lock-in, a security tradeoff) additionally get a full decision record: `docs/adr/NNNN-title.md`, committed with the change. The atelier-grill-me interview output is the natural draft. One trap in the standard MADR template: its `Deciders` field invites a person's name into a tracked file, which rule 26 forbids. Put the accountable ROLE or team handle there (the same string CODEOWNERS uses); who typed it is already in the commit metadata, permanently and for free.
+- **Decisions with rejected alternatives and a reversal path worth keeping** (a vendor, a storage engine, a deliberate lock-in, a security tradeoff) additionally get a full decision record: `docs/adr/NNNN-title.md`, committed with the change. The atelier-grill-me interview output is the natural draft. In the MADR template's `Deciders` field, prefer the accountable role or team handle (the string CODEOWNERS uses): a role outlives the person who held it.
 
 ```markdown
 # 0007: Encrypt state client-side
@@ -97,7 +97,7 @@ Shared ownership with no name attached is how things rot: everyone assumes someo
 /docs/adr/        @org/architecture
 ```
 
-Back it with a short RACI note (`docs/OWNERSHIP.md`): for each area, exactly **one** Accountable, any number of Responsible, who is Consulted and Informed, each named by team or role handle as CODEOWNERS does (rule 26 exempts CODEOWNERS and `.mailmap` only, so a person's name in the RACI note is a finding). If two teams claim Accountable, split the area. For anything that can break, you should be able to name its owner in seconds.
+Back it with a short RACI note (`docs/OWNERSHIP.md`): for each area, exactly **one** Accountable, any number of Responsible, who is Consulted and Informed, each named by team or role handle as CODEOWNERS does. If two teams claim Accountable, split the area. For anything that can break, you should be able to name its owner in seconds.
 
 ## Separation of duties
 
