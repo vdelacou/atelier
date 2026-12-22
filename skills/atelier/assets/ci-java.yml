@@ -1,8 +1,9 @@
 # .github/workflows/ci.yml (Java/Quarkus variant) - the authoritative gate set (canon 4.6, 15.1)
 #
 # CI runs every gate, fast and slow, so a bypassed local hook is still caught.
-# This is the required merge check; the pre-commit-java hook is the fast first
-# line. Make it a required status check in branch protection (canon 13.2).
+# land.yml merges a pull request only when this is green, and after a direct push to
+# main it is the alarm; the pre-commit-java hook is the fast first line. host-ruleset.json can
+# make the host require it (canon 13.2; references/workflow.md, Branch lifecycle).
 #
 # The CVE scan and the vendored-standard check are NOT here: both change
 # independently of your diff, so they ride in audit-java.yml on a schedule
