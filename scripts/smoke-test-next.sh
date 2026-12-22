@@ -120,27 +120,14 @@ printf 'node_modules/\n.next/\nout/\n.eslintcache\nnext-env.d.ts\n' > .gitignore
 # Gate 2 (rules 5 and 19) is copied from the skill's assets, as the bootstrap checklist
 # says; the doc's root package.json runs it first in the simple-git-hooks pre-commit.
 mkdir -p scripts
-cp "$REPO_ROOT/skills/atelier/assets/check-package-json.sh" "$REPO_ROOT/skills/atelier/assets/check-identity.sh" \
+cp "$REPO_ROOT/skills/atelier/assets/check-package-json.sh" \
    "$REPO_ROOT/skills/atelier/assets/check-disciplines.sh" "$REPO_ROOT/skills/atelier/assets/check-pii-channels.sh" \
    "$REPO_ROOT/skills/atelier/assets/check-io-deadlines.sh" "$REPO_ROOT/skills/atelier/assets/check-data-lifecycle.sh" scripts/
-extract_fence "$DOC" '## Root `package.json`' | grep -q 'check-package-json.sh && bash scripts/check-identity.sh && bash scripts/check-disciplines.sh && bun run' \
-  && pass "the root package.json fence runs the package.json, identity and discipline gates first in pre-commit" \
-  || fail "the root package.json fence does not run the package.json, identity and discipline gates first in pre-commit (doc drift)"
-# Rule 26 (2026-09-09): the identity guard is the second hook step in this variant; the
-# fixture is not a git repo, so a throwaway one proves the staged mode here.
-git init -q && git config user.name 'Ada Lovelace' && git config user.email 'ada@example.invalid' && git config gc.auto 0
-printf 'Decided by Ada Lovelace\n' > decision.md && git add decision.md
-expect_err "identity guard blocks the committer's name in a tracked file (rule 26)" bash scripts/check-identity.sh
-git reset -q && rm decision.md
-# Public blocks, private warns (2026-10-18): the same hit in a repository that declares
-# itself private is a warning that still names the rule.
-printf 'Decided by Ada Lovelace\n' > decision.md && git add decision.md
-mkdir -p .github && printf 'private\n' > .github/visibility && git add .github/visibility
-if bash scripts/check-identity.sh >"$LOG" 2>&1 && grep -q 'warning: .*hard rule 26' "$LOG"; then pass "identity guard warns, not blocks, in a private repository (rule 26)"
-else cat "$LOG"; fail "identity guard did not warn with the rule in a private repository (rule 26)"; fi
-git reset -q && rm decision.md .github/visibility && { rmdir .github 2>/dev/null || true; }
-printf 'maintained by adalovelace\n' > decision.md && git add decision.md
-expect_ok "identity guard passes a handle (rule 26)" bash scripts/check-identity.sh
+extract_fence "$DOC" '## Root `package.json`' | grep -q 'check-package-json.sh && bash scripts/check-disciplines.sh && bun run' \
+  && pass "the root package.json fence runs the package.json and discipline gates first in pre-commit" \
+  || fail "the root package.json fence does not run the package.json and discipline gates first in pre-commit (doc drift)"
+# The fixture is not a git repo, so a throwaway one proves the staged mode here.
+git init -q && git config user.name 'atelier-smoke' && git config user.email 'atelier@example.invalid' && git config gc.auto 0
 
 echo "== reply gate (the Interaction section, a Claude Code Stop hook) =="
 # Copied as the bootstrap does (nextjs-monorepo.md, the CI copy block); the proof runs the copied settings' own Stop
@@ -184,8 +171,7 @@ expect_ok "check-commit-range.sh selftest, its rule 38 cases included (a merge c
   bash scripts/check-commit-range.sh --selftest
 rm scripts/check-branches.sh scripts/check-commit-range.sh scripts/check-host.py scripts/host-ruleset.json \
   .github/workflows/branches.yml && rmdir .github/workflows .github
-git reset -q && rm decision.md
-# Rules 27, 29, 30 (2026-09-10): the discipline wrapper is the third hook step; a personal
+# Rules 27, 29, 30 (2026-09-10): the discipline wrapper is the second hook step; a personal
 # identifier in a query string under src/lib is red, the wrapper names the rule.
 printf 'export const s = async (u: { email: string }): Promise<Response> => fetch(`/search?email=${u.email}`);\n' > src/lib/leak.ts && git add src/lib/leak.ts
 if bash scripts/check-disciplines.sh >"$LOG" 2>&1; then cat "$LOG"; fail "discipline wrapper accepted a personal-data query string (rule 27)"
@@ -235,11 +221,6 @@ cp "$REPO_ROOT/skills/atelier/assets/gitattributes" .gitattributes
 expect_ok "the shipped .gitattributes keeps a checkout LF under core.autocrlf=true (CRLF without it)" \
   bash "$REPO_ROOT/scripts/smoke-eol-checkout.sh" .gitattributes
 cp "$REPO_ROOT/skills/atelier/assets/ci-next.yml" .github/workflows/ci.yml
-identity_step_gets_visibility() { # $1 workflow: rule 26 warns or blocks on the host's own answer
-  awk '/- name: identity in file contents/{f=1; next} f && /- name:/{exit} f' "$1" \
-    | grep -qF 'REPO_VISIBILITY: ${{ github.event.repository.private &&'
-}
-expect_ok "ci-next.yml hands the identity step the host's visibility (rule 26)" identity_step_gets_visibility .github/workflows/ci.yml
 expect_ok "ci-next.yml re-checks the commit messages with commitlint over the range" bash -c 'grep -q "check-commit-messages.sh" .github/workflows/ci.yml && grep -q "commitlint --edit" .github/workflows/ci.yml'
 expect_ok "ci-next.yml runs the commit-size range gate and gate 2" bash -c 'grep -q "check-commit-range.sh" .github/workflows/ci.yml && grep -q "check-package-json.sh" .github/workflows/ci.yml'
 expect_ok "ci-next.yml installs on a frozen lockfile and runs test, lint, typecheck, build for every workspace" bash -c 'grep -q "bun install --frozen-lockfile" .github/workflows/ci.yml && grep -q "filter .\*. test" .github/workflows/ci.yml && grep -q "filter .\*. build" .github/workflows/ci.yml'
