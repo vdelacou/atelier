@@ -26,7 +26,8 @@ name: toolchain-canary
 #    react and eslint-config-next exactly, and an exact pin never takes a
 #    patch on install. next 16.4.2 sat in seven advisories until next build
 #    refused to run (2026-12-13). The job asks the npm advisory database about
-#    every exact pin and goes red, so a scheduled run mails the owner.
+#    every exact npm pin and goes red, so a scheduled run mails the owner. The
+#    Java pins are not checked: that database holds no Maven package.
 
 on:
   schedule:
@@ -85,5 +86,5 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - name: no exact pin in the templates sits inside an npm advisory
+      - name: no exact npm pin in the templates sits inside an npm advisory
         run: python3 scripts/check-pin-advisories.py
