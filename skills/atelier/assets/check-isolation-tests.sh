@@ -27,7 +27,8 @@ ROUTE_GLOBS_JAVA='src/main/java/.*/api/'
 # per-endpoint test of references/isolation.md; this wire just refuses the
 # common failure of landing a route with no isolation test at all. Health and
 # public routes: name them *public* or *health* to exempt them (path convention,
-# no inline suppression).
+# no inline suppression). src/infra/http/server.ts is a route file, not wiring: in the server
+# archetype (references/architecture.md) it holds the route table, so its 404 test is server.test.ts.
 
 set -euo pipefail
 
@@ -110,6 +111,14 @@ if [ "$MODE" = "--selftest" ]; then
   expect 1 "--all, a Java test of the name in another package" --all
   mv src/test/java/app/other/InvoiceResourceTest.java src/test/java/app/api/
   expect 0 "--all, the Java test in the mirrored package" --all
+  # 2026-12-22: server.ts holds the route table in the server archetype, so it is never exempt
+  repo j; rm src/infra/http/documents.ts
+  printf 'export const createHttpServer = (deps) => ({ fetch: async (req) => toResponse(await deps.read(req)) });\n' > src/infra/http/server.ts
+  expect 1 "--all, a server.ts with no test" --all
+  out=$(bash "$gate" --all 2>&1 || true)
+  case "$out" in *"src/infra/http/server.ts lands with no test"*) ;; *) echo "selftest FAIL: server.ts is not named in the finding" >&2; fails=1 ;; esac
+  t404 src/infra/http/server.test.ts j
+  expect 0 "--all, a server.ts with its 404 test" --all
   [ "$fails" -eq 0 ] || exit 1
   echo "check-isolation-tests selftest: ok"
   exit 0

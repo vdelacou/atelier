@@ -80,6 +80,8 @@ whole, not any single skill.
 - Next.js: the documented pre-commit hook tests and lints every package, not one named package.
 - `check-docs.sh` runs `bun run --filter <package> <script>` when that workspace package defines the
   script. It read `--filter` as the script's name and refused the line.
+- `references/isolation.md` says why `check-isolation-tests.sh` asks `src/infra/http/server.ts` for a 404
+  test: that file holds the route table. The guard behaves as before; its selftest now holds the case.
 - atelier-greenfield's README step names one hook command per variant, never `core.hooksPath` on Next.js.
 - The conformance grader's two false negatives from the 2.9.0 tier-2 pass. a4's 10.11 credits minor
   units under any casing (`amountPaidMinorUnits`), and h7's 10.5 credits an outbox under another name

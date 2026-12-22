@@ -97,6 +97,8 @@ cite the gates the earlier steps change.
 - Step 6 repaired on branch `fix/land-sweep`: step 6's lock let a third land run cancel the waiting one, and
   green PR #44 sat open until its run was rerun by hand. The lock moved to the job with
   `queue: max`, and a pull request into another branch no longer lands itself.
+- N3, which no step covered, closed on branch `fix/council-last-nits`: the isolation guard still reads
+  `server.ts`, since the archetype's route table lives there; the doc and the selftest now say so.
 - Standing approval from the owner, 2026-12-22: commit, push and open the pull request for the rule 26
   change and for each remaining step (3, 4, 5, 7, 8, 9) without asking each time, one pull request per
   step, landing on green CI. Stop and ask when a step needs an owner's decision or goes beyond this
