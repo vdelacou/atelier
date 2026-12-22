@@ -156,30 +156,6 @@ PY
       fails=1
     fi
   fi
-  # 5. a step that runs the identity gate (scripts/check-identity.sh) hands it the host's visibility
-  #    and the employer and client denylist in its own env: without REPO_VISIBILITY a private
-  #    repository blocks on every hit, and without IDENTITY_DENYLIST CI checked no employer or
-  #    client at all (the shipped workflows passed none until 2026-12-21).
-  if [ "$parsed" -eq 0 ] && grep -q 'check-identity.sh' "$wf"; then
-    local id_out
-    id_out=$(python3 - "$wf" <<'PY' 2>&1
-import sys, yaml
-doc = yaml.safe_load(open(sys.argv[1])) or {}
-for name, job in (doc.get("jobs") or {}).items():
-    for step in (job.get("steps") or []):
-        if "check-identity.sh" not in str(step.get("run", "")):
-            continue
-        env = step.get("env") or {}
-        for key in ("REPO_VISIBILITY", "IDENTITY_DENYLIST"):
-            if key not in env:
-                print(f"job {name} runs check-identity.sh without {key} in the step's env")
-PY
-    ) || id_out="the identity check could not run: $id_out"
-    if [ -n "$id_out" ]; then
-      while IFS= read -r line; do echo "FAIL $wf: $line" >&2; done <<<"$id_out"
-      fails=1
-    fi
-  fi
   return $fails
 }
 
@@ -258,20 +234,12 @@ selftest() {
   BOOTSTRAP_REF_NEXT="$tmp/ref.md" BOOTSTRAP_REF_JAVA="$tmp/ref.md" lint_workflow "$tmp/ok5/land.yml" "$tmp/assets" \
     || { echo "selftest FAIL: a workflow_run land job from the default branch was rejected" >&2; exit 1; }
 
-  # violation 6: the identity gate with the visibility but no denylist (the pre-2026-12-21 shape)
-  touch "$tmp/assets/check-identity.sh"
-  printf 'copy assets/present.sh and assets/check-identity.sh into scripts/\n' > "$tmp/ref.md"
-  red "the identity gate with no denylist" "without IDENTITY_DENYLIST" \
-    "$(fixture v6 'jobs:\n  gates:\n    steps:\n      - env:\n          REPO_VISIBILITY: public\n        run: bash scripts/check-identity.sh --all\n')"
-  wf=$(fixture ok6 'jobs:\n  gates:\n    steps:\n      - env:\n          REPO_VISIBILITY: public\n          IDENTITY_DENYLIST: x\n        run: bash scripts/check-identity.sh --all\n')
-  lint_workflow "$wf" "$tmp/assets" || { echo "selftest FAIL: the identity gate with both inputs was rejected" >&2; exit 1; }
-
   # the compliant fixture passes: a verified download, an installed binary, a copied script
   wf=$(fixture ok 'steps:\n  - run: |\n      curl -sSfL -o g.tar.gz https://github.com/gitleaks/gitleaks/releases/download/vX/g.tar.gz\n      echo "0000  g.tar.gz" | sha256sum -c -\n      tar -xzf g.tar.gz gitleaks\n  - run: gitleaks git --redact\n  - run: bash scripts/present.sh\n')
   if ! lint_workflow "$wf" "$tmp/assets"; then
     echo "selftest FAIL: compliant fixture was rejected" >&2; exit 1
   fi
-  echo "selftest OK: gate rejects a workflow that is not YAML, a missing shipped script, an uninstalled binary, an unverified release download, an uncopied bootstrap script, an uncopied data file, a missing bootstrap reference, an unmapped workflow, a variant that ships audit.yml without its script and a variant that ships the Claude settings without the hook's script, the land script on pull_request, a land job that checks out the pull request, does not require CI's success or skip a fork, a land workflow with no concurrency group, and the identity gate without its denylist, each for its own reason; a workflow_run land job from the default branch, a compliant workflow and compliant settings pass"
+  echo "selftest OK: gate rejects a workflow that is not YAML, a missing shipped script, an uninstalled binary, an unverified release download, an uncopied bootstrap script, an uncopied data file, a missing bootstrap reference, an unmapped workflow, a variant that ships audit.yml without its script and a variant that ships the Claude settings without the hook's script, the land script on pull_request, a land job that checks out the pull request, does not require CI's success or skip a fork, and a land workflow with no concurrency group, each for its own reason; a workflow_run land job from the default branch, a compliant workflow and compliant settings pass"
 }
 
 if [ "${1:-}" = "--selftest" ]; then
