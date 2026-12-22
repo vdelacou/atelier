@@ -8,7 +8,7 @@
 #      Read in <version> elements AND in version properties (<junit.version>),
 #      where the canonical pom keeps every pin: a range in a property passed
 #      until 2026-09-27.
-#   2. -SNAPSHOT versions in <parent>, <dependencies>, or <plugins> blocks, or
+#   2. -SNAPSHOT versions in <parent>, <dependencies>, <plugins>, or <extensions> blocks, or
 #      in a version property: a snapshot is mutable upstream, so the same
 #      commit builds differently over time. A single-module project's own
 #      <version> may be a SNAPSHOT during development; in a multi-module repo a
@@ -45,10 +45,10 @@ while IFS= read -r pom; do
   #    elements keeps prose such as an enforcer <message> mentioning -SNAPSHOT
   #    from tripping the gate.
   snapshot_hits=$(awk '
-    /<parent>|<dependencies>|<plugins>/       { depth += 1 }
+    /<parent>|<dependencies>|<plugins>|<extensions>/ { depth += 1 }
     depth > 0 && /<version>[^<]*-SNAPSHOT/    { printf "    line %d: %s\n", NR, $0 }
     /<[A-Za-z0-9_.-]*[.-]version>[^<]*-SNAPSHOT/ { printf "    line %d: %s\n", NR, $0 }
-    /<\/parent>|<\/dependencies>|<\/plugins>/ { if (depth > 0) depth -= 1 }
+    /<\/parent>|<\/dependencies>|<\/plugins>|<\/extensions>/ { if (depth > 0) depth -= 1 }
   ' "$pom")
   if [ -n "$snapshot_hits" ]; then
     echo "  ╳ $pom pins a -SNAPSHOT dependency; use a released version (rule 19)" >&2
@@ -57,8 +57,13 @@ while IFS= read -r pom; do
   fi
 
   # 3. A mock library declared anywhere in the pom (rule 13). <exclude> entries
-  #    of the enforcer's own ban list are not declarations and do not match.
-  if grep -nE '<groupId>(org\.mockito|org\.easymock|org\.powermock|org\.jmockit|org\.jmock)</groupId>|<artifactId>(mockito-[a-z0-9-]+|easymock|easymockclassextension|powermock-[a-z0-9-]+|jmockit|jmock(-[a-z0-9-]+)?|quarkus-junit5?-mockito|quarkus-panache-mock)</artifactId>' "$pom"; then
+  #    of the enforcer's own ban list are not declarations and do not match, nor
+  #    does an <exclusion>, which keeps a transitive mock library out.
+  if awk '
+      /<exclusions>/ { skip = 1 }
+      !skip { printf "%d:%s\n", NR, $0 }
+      /<\/exclusions>/ { skip = 0 }
+    ' "$pom" | grep -E '<groupId>(org\.mockito|org\.easymock|org\.powermock|org\.jmockit|org\.jmock)</groupId>|<artifactId>(mockito-[a-z0-9-]+|easymock|easymockclassextension|powermock-[a-z0-9-]+|jmockit|jmock(-[a-z0-9-]+)?|quarkus-junit5?-mockito|quarkus-panache-mock)</artifactId>'; then
     echo "  ╳ $pom declares a mock library; hand-written fakes implement the ports (rule 13)" >&2
     status=1
   fi

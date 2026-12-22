@@ -21,6 +21,10 @@
 #   // CHECKSTYLE:OFF        Checkstyle (and CHECKSTYLE.OFF)
 #   // noinspection          IntelliJ
 #
+#   @TestMethodOrder, @TestClassOrder, @Order   in test sources: a class that fixes its own
+#                            order opts out of the random one (rule 36), and an order-dependent
+#                            suite then stays green under every seed
+#
 # Test code is in scope too: rule 15 has no test carve-out (a suppressed test
 # is a suppressed finding). The fix is never the comment: refactor, or change
 # the rule's severity at project level with a reason (references/workflow.md,
@@ -57,4 +61,14 @@ if [ -n "$hits" ]; then
   echo "$hits" | sed 's/^/    /' >&2
   exit 1
 fi
-echo "  ✓ no inline suppression (rule 15)"
+
+# Rule 36: the two orderers in junit-platform.properties are defaults, so one annotation switches
+# them off for its class, in silence. Production code may carry another library's @Order.
+ordered=$(all_lines | { grep -E '^([^:]*/)?src/test/' || true; } \
+  | { grep -E '@[[:space:]]*([A-Za-z_$][A-Za-z0-9_$]*[[:space:]]*\.[[:space:]]*)*(TestMethodOrder|TestClassOrder|Order)\b' || true; })
+if [ -n "$ordered" ]; then
+  echo "  ╳ a test fixes its own order; each test builds what it needs and runs in any order (rule 36):" >&2
+  echo "$ordered" | sed 's/^/    /' >&2
+  exit 1
+fi
+echo "  ✓ no inline suppression (rules 15 and 36)"
