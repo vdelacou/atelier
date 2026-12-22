@@ -33,6 +33,8 @@ whole, not any single skill.
 
 ### Added
 
+- `host-ruleset-checks.json`, opt-in: copied to `scripts/host-ruleset.json`, it makes the host refuse a red
+  merge and a direct push by requiring the `gates` job. `check-host.py` fails when `main` stops requiring it.
 - `result.ts` and `logger.ts` ship as assets with their tests. The Bun checklist had them created from the
   references with no test, so a repository bootstrapped to the letter failed coverage and mutation.
 - `ci.yml` and `ci-java.yml` fail when a git hook is committed without its executable bit. A bootstrap on
@@ -40,6 +42,11 @@ whole, not any single skill.
 
 ### Fixed
 
+- The references no longer call CI "the required merge check": the default ruleset requires none. `land.yml`
+  merges only on green, and after a direct push to `main` CI is the alarm.
+- Examples that broke the rules they teach. The eval runner in `ai.md` is called and fails closed on a bad
+  bar or an empty set; the isolation and reliability reads are injected adapters returning `Result`;
+  `fetchJson` refuses a redirect, which left the host allowlist; `retryOnErr` takes its clock and randomness.
 - The commit-size gates count a `bun.lock` as one file and no lines, so a `bun add` no longer needs a
   bypass, and count a deletion as a file: removing 40 files passed as none.
 - `bun run mutate` runs with `--force`. Stryker's incremental file replayed old results, so a suite whose
