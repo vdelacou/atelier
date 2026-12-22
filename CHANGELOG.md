@@ -6,8 +6,24 @@ whole, not any single skill.
 
 ## [Unreleased]
 
+### Removed
+
+- `check-identity.sh`, with its `IDENTITY_DENYLIST` secret, its `.github/visibility` file and its step in
+  every hook and CI workflow. It failed a public repository on its author's own name, and it could not
+  know a client's name unless someone listed it. The Bun and Java hooks now run six gates.
+
+  To upgrade a repository that copied it, make these edits in one commit: delete
+  `scripts/check-identity.sh` and `.github/visibility`, the `check-identity.sh` call in the pre-commit
+  hook (Next.js: in the root `package.json`), and the "identity in file contents" step in `ci.yml`. Then
+  delete the `IDENTITY_DENYLIST` repository secret if you set one. A repository that changes nothing keeps
+  the old gate working.
+
 ### Changed
 
+- Rule 26 is now "Don't expose clients or private people": never add a client's name, or a private
+  person's name or contact details, to a file unless the user asked for it. The user's own name and
+  company are fine anywhere. It has no gate; the agent and atelier-review-me hold it. Canon 13.5 is
+  narrowed to match.
 - `references/isolation.md`: the row-level security policy ships as a file in the same change as the
   application filter, even in a repo with no migration tooling (a plain
   `migrations/NNNN_<table>_tenant_isolation.sql`); a comment or a TODO naming RLS is the miss, not the

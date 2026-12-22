@@ -76,4 +76,12 @@ cite the gates the earlier steps change.
   the way: the index manifest list died under pipefail when grep matched nothing (silent exit 1);
   awk filters it now. The step-1 helper `expect_tagged_red` shadowed an older one: renamed
   `expect_red_on`.
-- Owner action outside the repo: the `IDENTITY_DENYLIST` repository secret.
+  Landed as PR #40.
+- Outside the numbered steps, at the owner's request: rule 26 narrowed to clients and private people,
+  its gate deleted, canon 13.5 revised, on branch `fix/simplify-rule-26`. The `IDENTITY_DENYLIST`
+  secret is no longer needed. Next: step 5 (steps 3 and 4 need mvn, absent here).
+- Standing approval from the owner, 2026-12-22: commit, push and open the pull request for the rule 26
+  change and for each remaining step (3, 4, 5, 7, 8, 9) without asking each time, one pull request per
+  step, landing on green CI. Stop and ask when a step needs an owner's decision or goes beyond this
+  plan. Order: 5, 7, 8, 9, then 3 and 4 (Java, tested through CI unless mvn is installed). Tell the
+  owner when the whole plan is done.
