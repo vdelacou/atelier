@@ -6,6 +6,42 @@ whole, not any single skill.
 
 ## [Unreleased]
 
+## [2.10.0] - 2026-12-22
+
+The council release. Nine reviewers audited every skill, and each finding is fixed or answered. Most were
+gates that passed what they exist to stop: a Java repository under its own package name passed the
+coverage and mutation gates unjudged, the fast hook read the working copy and not the commit, and
+`LayerRulesTest` missed a path through an unlayered package. Others failed correct code: a server-only
+Next.js repository could not pass CI, and a Bun repository set up to the letter failed its own gates.
+Rule 26 now protects clients and private people only, and its gate is gone. The tier-2 pass
+reads 61/61 with the skill and 39/61 without (`scripts/conformance-eval/baseline.md`).
+
+### Upgrading from 2.9.0
+
+A repository that changes nothing keeps the gates it copied. To take the fixes, re-copy the files below.
+
+- Every variant: re-copy `commit-msg`, `check-commit-messages.sh`, `check-commit-size.sh`,
+  `check-commit-range.sh`, `check-docs.sh`, `check-pii-channels.sh`, `check-io-deadlines.sh`,
+  `check-data-lifecycle.sh` and `check-host.py`. They catch more, so a tree may show violations that went
+  unseen. CI now fails a `fixup!` commit, a typed `Merge` subject, and a `Verify` block whose fence has
+  no shell label.
+- Every variant: re-copy `land.yml` and `land-on-green.sh` together. A bot's pull request, a fork's, and
+  one into a branch other than the default one no longer land themselves.
+- Every variant: drop rule 26's gate as the Removed section says, and re-copy the pre-commit hook.
+- Where tenants exist, re-copy `check-isolation-tests.sh`. A route's 404 test must sit beside the route,
+  or in the mirrored Java test package, and carry its whole name.
+- Bun: re-copy `pre-commit`, `check-package-json.sh` and `lint-staged.sh`, which read the staged files,
+  and add `--force` to the `mutate` script.
+- Bun and Java: re-apply the "git hooks are executable" step of the CI workflow. When it fails, run
+  `git add --chmod=+x .githooks/pre-commit .githooks/commit-msg`.
+- Next.js: re-apply the bundle budget step of `ci-next.yml`, the `simple-git-hooks` line of the root
+  `package.json`, the design-system block of `eslint.config.mjs`, and the client logger.
+- Java: add `<app.package>` to the pom and copy the JaCoCo and PIT patterns of the canonical one. Re-copy
+  `check-pom.sh`, `check-no-suppressions.sh`, `pmd-ruleset.xml` and `LayerRulesTest.java`. A class outside
+  the five layers needs a home, and an adapter that calls a use-case must go through a port. Re-copy
+  `pit-changed.sh` and `check-pit-score.py` together.
+- Java: add `quarkus-maven-plugin`, and copy `RedactingLogFilter.java` with its test.
+
 ### Removed
 
 - `check-identity.sh`, with its `IDENTITY_DENYLIST` secret, its `.github/visibility` file and its step in
@@ -52,6 +88,24 @@ whole, not any single skill.
 
 ### Fixed
 
+- The fast hook read the working copy, so a staged violation passed once it was fixed but not staged. The
+  manifest gate, the lint and the typecheck now read what the commit holds.
+- CI kept the local exemptions of `commit-msg`, so `fixup! wip` and `Merge whatever I like` landed. A revert
+  now lands only when it quotes a Conventional header.
+- The rule 27 guard reads a person's name, a nested or concatenated logger argument, a `URLSearchParams` split
+  over lines and Java log messages, and reads a query key as words, so `?discard=` passes.
+- The rule 29 guard asks for a real deadline: a neighbour's no longer covers a call, and neither does a bare
+  `signal`. The rule 30 guard reads `tx.delete(`, `deleteMany(`, Kysely, a `DROP` with no `COLUMN` and
+  `drizzle/` migrations.
+- The rule 27 to 30 guards read a Next.js route handler in `app/`, and the isolation guard reads every
+  workspace and Maven module. A 404 test counts only beside its route and under the route's whole name.
+- A mistyped mode such as `--All` is a usage error in every guard. It ran as an empty staged scan and passed.
+- `check-docs.sh` runs a `Verify` block labelled `sh`, `shell` or `zsh`, and fails one no shell would run. A
+  broken command in such a block passed.
+- `land-on-green.sh` leaves a bot's or a fork's pull request to a human, reads the legacy commit statuses,
+  and refuses when the API does not answer. `check-host.py` fails a ruleset someone can bypass.
+- Java: the inline suppression ban reads every module and the fully qualified annotation, and a change to a
+  record with no logic no longer fails the mutation step.
 - The conformance grader's h4 check no longer counts a path org that is only compared with the verified claim
   as caller-controlled scope. The baseline arm is re-frozen from the same 2.9.0 pass.
 - `land.yml` and `land-on-green.sh`: a green pull request no longer strands when several finish CI close
