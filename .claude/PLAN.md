@@ -35,7 +35,7 @@ Answered 2026-12-21: E1-E6 all as recommended (the first option of each).
 2. [x] Hook honesty: F3 CI drops the Merge/Revert/fixup exemptions, F4 staged manifests read
    with `git show :path`, F5 isolation test anchored to the route's directory or package, N2
    a `sh` fence under Verify fails. Done: a red fixture each, through the hook.
-3. [ ] Java gates: F10 ArchUnit transitive and infra-to-use-cases rules, F11 java.io constructor
+3. [x] Java gates: F10 ArchUnit transitive and infra-to-use-cases rules, F11 java.io constructor
    bans, F12 PMD method references, F13 `@TestMethodOrder` tripwire, F14 Mockito exclusion
    allowed, N5 red proofs grep the tag, N6 SNAPSHOT under `<extensions>`. Done: smoke-test-java
    green in CI (no mvn here), each red case greps its tag.
@@ -91,6 +91,8 @@ cite the gates the earlier steps change.
   `host-ruleset-checks.json`. Tier 1 conformance runs once, after step 9, over steps 5-9 together.
 - Step 9 done on branch `fix/council-companions` (F28, F30, F31, N13-N15, N17, N21, E6). N16 and N22 fell
   away with rule 26's gate. The review skill's step 3 still carried rule 26's old ban: fixed here.
+- Step 3 done on branch `fix/council-java-gates` (F10-F14, N5, N6). The Java smoke runs here after all:
+  a Maven sits in `~/.m2/wrapper/dists`, put on PATH for the run.
 - Standing approval from the owner, 2026-12-22: commit, push and open the pull request for the rule 26
   change and for each remaining step (3, 4, 5, 7, 8, 9) without asking each time, one pull request per
   step, landing on green CI. Stop and ask when a step needs an owner's decision or goes beyond this
