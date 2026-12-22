@@ -1,8 +1,12 @@
 package com.example.app.architecture;
 
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
+import static com.tngtech.archunit.core.domain.properties.HasName.Predicates.nameMatching;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
 
+import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
@@ -12,10 +16,12 @@ import com.tngtech.archunit.lang.ArchRule;
  * The dependency rule as a test (hard rule 37; references/architecture.md, the dependency table).
  * Dependencies point inward: domain sees nothing else in the app, use-cases see the domain and
  * their own ports, infra and api implement or consume them, composition sees everything. Production
- * classes only; the test tree reaches for fakes by design. File IO stays at the edges (hard rule
- * 20): domain and use-case classes depend on nothing in java.nio.file and on none of the java.io
- * File classes; infra reads and writes through java.nio.file.Files. Copy into
- * src/test/java/<pkg>/architecture/ and rename the package and the analysed root to your own.
+ * classes only; the test tree reaches for fakes by design. Every class sits in one of the five
+ * layers, the domain depends on itself and the JDK alone, and infra sees the use-cases' ports and
+ * no use-case. File IO stays at the edges (hard rule 20): domain and use-case classes depend on
+ * nothing in java.nio.file and on no JDK class that opens a file by name; infra reads and writes
+ * through java.nio.file.Files. Copy into src/test/java/<pkg>/architecture/ and rename the package
+ * and the analysed root to your own.
  */
 @AnalyzeClasses(packages = "com.example.app", importOptions = ImportOption.DoNotIncludeTests.class)
 final class LayerRulesTest {
@@ -46,21 +52,36 @@ final class LayerRulesTest {
           .whereLayer("composition")
           .mayNotBeAccessedByAnyLayer();
 
+  /**
+   * A class outside the five layers is invisible to every rule here, so a path through it hides.
+   */
   @ArchTest
-  static final ArchRule domainKnowsNoFramework =
+  static final ArchRule everyClassHasALayer =
+      classes()
+          .should()
+          .resideInAnyPackage(
+              "..domain..", "..usecases..", "..infra..", "..api..", "..composition..");
+
+  @ArchTest
+  static final ArchRule infraCallsNoUseCase =
       noClasses()
+          .that()
+          .resideInAPackage("..infra..")
+          .should()
+          .dependOnClassesThat(
+              resideInAPackage("..usecases..")
+                  .and(DescribedPredicate.not(resideInAPackage("..usecases.ports.."))))
+          .allowEmptyShould(true);
+
+  @ArchTest
+  static final ArchRule domainKnowsOnlyTheJdk =
+      classes()
           .that()
           .resideInAPackage("..domain..")
           .should()
-          .dependOnClassesThat()
-          .resideInAnyPackage(
-              "jakarta..",
-              "io.quarkus..",
-              "org.hibernate..",
-              "org.jboss..",
-              "org.eclipse.microprofile..",
-              "io.smallrye..",
-              "io.vertx..");
+          .onlyDependOnClassesThat()
+          .resideInAnyPackage("..domain..", "java..")
+          .allowEmptyShould(true);
 
   @ArchTest
   static final ArchRule useCasesKnowNoFrameworkBeyondTheCdiScope =
@@ -76,7 +97,8 @@ final class LayerRulesTest {
               "org.hibernate..",
               "org.eclipse.microprofile..",
               "io.smallrye..",
-              "io.vertx..");
+              "io.vertx..")
+          .allowEmptyShould(true);
 
   @ArchTest
   static final ArchRule fileIoStaysAtTheEdges =
@@ -85,15 +107,30 @@ final class LayerRulesTest {
           .resideInAnyPackage("..domain..", "..usecases..")
           .should()
           .dependOnClassesThat()
-          .resideInAPackage("java.nio.file..");
+          .resideInAPackage("java.nio.file..")
+          .allowEmptyShould(true);
 
+  /**
+   * An allowlist, since a java.io class that opens a file by name is easy to miss: PrintWriter and
+   * PrintStream take a file name, as do the four JDK classes outside java.io named below.
+   */
   @ArchTest
-  static final ArchRule noJavaIoFilesInTheCore =
+  static final ArchRule noFileOpenersInTheCore =
       noClasses()
           .that()
           .resideInAnyPackage("..domain..", "..usecases..")
           .should()
-          .dependOnClassesThat()
-          .haveNameMatching(
-              "java\\.io\\.(File|FileInputStream|FileOutputStream|FileReader|FileWriter|RandomAccessFile)");
+          .dependOnClassesThat(
+              resideInAPackage("java.io")
+                  .and(
+                      DescribedPredicate.not(
+                          nameMatching(
+                              "java\\.io\\.(Serializable|Closeable|IOException|UncheckedIOException"
+                                  + "|InputStream|OutputStream|ByteArray(In|Out)putStream"
+                                  + "|Reader|Writer|StringReader|StringWriter|BufferedReader)")))
+                  .or(
+                      nameMatching(
+                          "java\\.util\\.(Formatter|zip\\.ZipFile|jar\\.JarFile"
+                              + "|logging\\.FileHandler)")))
+          .allowEmptyShould(true);
 }
