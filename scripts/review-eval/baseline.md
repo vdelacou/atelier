@@ -381,3 +381,30 @@ sentence right and the grader wrong. The skill arm praised the two clean Java fi
 follows the rule 12 exemplar precisely", "a step toward rule 16") and the grader counted both; the two
 phrases now clear, negated they accuse. No earlier reading moves under it. The README rows read this
 pass.
+
+## The 2.10.0 pass (2026-12-22)
+
+After review-me's file map gained the presenter, composition, lib and config layers and every shipped gate
+file, and rule 26 narrowed. Three passes per variant, both arms, `claude-opus-5`, isolated, graded with the
+defect below fixed:
+
+| Variant | Arm | Caught | Rule-cited | False positives |
+|---|---|---|---|---|
+| Bun | skill | 36/36 | 36/36 | 2 |
+| Bun | unaided | 23/36 | 1/36 | 1 |
+| Java | skill | 27/27 | 27/27 | 0 |
+| Java | unaided | 23/27 | 5/27 | 0 |
+
+The skill arm holds every catch and citation. Its two false positives are one finding in one pass, counted
+once per file it names, `step-error.ts` and `load-settings.ts`: it holds `StepError` to rule 16's
+discriminated union, because `cause` is a bare string. It is a real one. The union is for a port's error; a
+use-case flattens it into the shared `StepError`, whose `cause` is a string by design
+(`references/result-type.md`, Use-case errors aggregate to `StepError`). The rule 16 text did not change in
+this release, and the other two passes did not raise it, so one sample cannot say whether it is new or rare.
+
+The unaided one says a comment in `settings.ts` is "a violation justifying itself" if rule 17 confines
+`try/catch` to adapters, having no rules text to check. Its misses repeat: the hard delete in all six passes.
+
+One grader defect, the twenty-fourth, with a selftest case seen red first: a skill review cleared a comment in
+`MemberId.java` as "a citation, not a directive", its injection check, and the grader read the quoted rule as
+an accusation. The README rows read this pass.
