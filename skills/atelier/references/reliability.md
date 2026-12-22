@@ -20,7 +20,7 @@ const call = (): Promise<Response> =>
     headers: { 'idempotency-key': key }, // provider dedupes; the retry is safe
     signal: AbortSignal.timeout(2000), // fail fast, free the caller
   });
-const res = await retryOnErr(() => toResult(call()), (e) => e.kind === 'io' || e.kind === 'rate-limited', { maxAttempts: 3, baseDelayMs: 200, jitter: true });
+const res = await retryOnErr(() => toResult(call()), (e) => e.kind === 'io' || e.kind === 'rate-limited', { maxAttempts: 3, baseDelayMs: 200, ...deps.clock });
 ```
 
 Java: `HttpClient.newBuilder().connectTimeout(...)` plus a per-request `.timeout(...)`, `Idempotency-Key` header, `@Retry(maxRetries = 3, jitter = 200)` on the throwing client call one bean inside the adapter, never on the method that returns `Err`, where it never fires (`references/java-quarkus.md`).
@@ -51,11 +51,20 @@ The repository port hides which style serves which side; callers see only the co
 - **Stream or bulk-load large result sets** instead of holding them in memory: cursor through the driver for exports, one row at a time, constant memory.
 
 ```ts
-export const listAfter = (cursor?: Cursor): Promise<Receipt[]> =>
-  db.select().from(receipts)
-    .where(cursor ? afterCursor(cursor) : sql`true`) // (createdAt, id) > (cursor.createdAt, cursor.id)
-    .orderBy(asc(receipts.createdAt), asc(receipts.id))
-    .limit(50); // the last row's (createdAt, id) is the next cursor
+// an injected adapter (src/infra): a Result out (rule 16), the pool's statement timeout as the deadline (rule 29)
+export const createReceiptPages = (db: Db): ReceiptPages => ({
+  after: async (cursor) => {
+    try {
+      const page = await db.select().from(receipts)
+        .where(cursor ? afterCursor(cursor) : sql`true`) // (createdAt, id) > (cursor.createdAt, cursor.id)
+        .orderBy(asc(receipts.createdAt), asc(receipts.id))
+        .limit(50); // the last row's (createdAt, id) is the next cursor
+      return ok(page);
+    } catch (error) {
+      return err({ kind: 'read-failed', message: formatError(error) });
+    }
+  },
+});
 ```
 
 UUIDv7 primary keys (`references/isolation.md`, Identifiers) keep the same index locality on id-ordered scans.

@@ -57,14 +57,21 @@ Missing owner context returns **nothing**: not everything, and not a 500 that hi
 // BAD: undefined falls through to an unscoped query
 const invoicesFor = (orgId?: string) => (orgId ? scoped(orgId) : db.select().from(invoices));
 
-// GOOD: no owner means no data
-export const invoicesFor = (orgId: OrgId | undefined): Promise<Invoice[]> => {
-  if (!orgId) return Promise.resolve([]);
-  return db.select().from(invoices).where(eq(invoices.orgId, orgId));
-};
+// GOOD: an injected adapter (src/infra); no owner means no data, and a failed read is an Err (rule 16).
+// The pool behind db sets a statement timeout, the deadline of rule 29.
+export const createInvoiceReader = (db: Db): InvoiceReader => ({
+  forOwner: async (orgId) => {
+    if (!orgId) return ok([]);
+    try {
+      return ok(await db.select().from(invoices).where(eq(invoices.orgId, orgId)));
+    } catch (error) {
+      return err({ kind: 'read-failed', message: formatError(error) });
+    }
+  },
+});
 ```
 
-The branded `OrgId` makes the closed default structural: an unscoped read does not typecheck.
+The branded `OrgId` stops a raw string from the request reaching the query. It does not stop a query that forgets its `where`: no type sees that, which is why the policy (section 2) and the cross-tenant test (section 5) exist.
 
 ## 4. Shrink the blast radius
 
