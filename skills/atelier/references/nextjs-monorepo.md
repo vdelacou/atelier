@@ -656,8 +656,8 @@ export default {
 
 ## CI (`assets/ci-next.yml`)
 
-The hook is the fast first line; CI is the gate set that `--no-verify` cannot skip, so make it the
-required status check. The shipped workflow runs, on push to `main` and on pull requests, on a frozen
+The hook is the fast first line; CI is the gate set that `--no-verify` cannot skip, and `land.yml` merges
+only when it is green (`references/workflow.md`, Branch lifecycle, for a host that refuses a red merge). The shipped workflow runs, on push to `main` and on pull requests, on a frozen
 lockfile: the commit messages over the pushed range (`scripts/check-commit-messages.sh`, the Bun
 variant's range logic, with commitlint as its validator: the hook's own grammar, one grammar per
 variant, canon 1.3), the commit-size gate per commit (`scripts/check-commit-range.sh`),

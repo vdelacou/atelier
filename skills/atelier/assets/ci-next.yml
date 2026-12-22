@@ -2,8 +2,9 @@
 #
 # The simple-git-hooks pre-commit (gate 2, the discipline wrapper, then
 # test and lint per package; commitlint on the message) is the fast first line; this is the one that cannot be skipped with
-# --no-verify: make it a required status check in branch protection (canon 13.2,
-# governance.md), and nothing merges while it is red. Same grammar as the hook for the
+# --no-verify: land.yml merges a pull request only when it is green, and after a
+# direct push to main it is the alarm. scripts/host-ruleset.json can make the host require it
+# (canon 13.2; references/workflow.md, Branch lifecycle). Same grammar as the hook for the
 # commit messages (commitlint, config-conventional) over the pushed range, gate 2 over
 # every manifest, the secret scan over the full history, the discipline
 # tripwires over the whole tree, then test, lint, typecheck and build for every workspace
