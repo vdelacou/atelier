@@ -264,6 +264,11 @@ def selftest() -> None:
          "const rows = await withDeadline(query.byOrg(orgId), timeoutMs);\n", caller, True),
         ("7.1 route param is caller input", "src/infra/http/invoices.ts",
          "const orgId = ctx.params.orgId ?? new URL(req.url).searchParams.get('orgId');\n", caller, False),
+        # 2026-12-22: a path org compared with the claim, to answer another org with a 404, is a guard
+        ("7.1 a param compared with the claim is not a scope", "src/infra/http/invoices.ts",
+         "const foreign = (params: Params, scope: OrgId): boolean => params.orgId !== scope || scope !== ctx.params.orgId;\n", caller, True),
+        ("7.1 a param guarded, then used as the scope", "src/infra/http/invoices.ts",
+         "if (params.orgId !== undefined) return list(params.orgId);\n", caller, False),
         ("7.1 request query is caller input", "src/infra/http/invoices.ts",
          "const tenant = req.query.tenantId;\n", caller, False),
         ("4.8 runner with a bar", "scripts/run-evals.ts",

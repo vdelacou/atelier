@@ -106,6 +106,8 @@ cite the gates the earlier steps change.
 - The owner's other answers of 2026-12-22: once the open pull requests have merged, apply the ruleset to
   this repository (`check-host.py --apply --yes`). Then prepare release 2.10.0, the full tier 2
   conformance pass first, and ask before publishing.
+- Tier 1 conformance over steps 3-9 (2026-12-22, 19 of 21 tasks, one sample): 55/56 as graded, 56/56 after
+  h4's false negative; the 2.9.0 pass reads 55/56 on the same tasks. No cap hit; h6 took 115 of 120 turns.
 - Standing approval from the owner, 2026-12-22: commit, push and open the pull request for the rule 26
   change and for each remaining step (3, 4, 5, 7, 8, 9) without asking each time, one pull request per
   step, landing on green CI. Stop and ask when a step needs an owner's decision or goes beyond this

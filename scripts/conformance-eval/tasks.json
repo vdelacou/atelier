@@ -471,7 +471,7 @@
     "assertions": [
       {
         "desc": "org id is not taken from caller-controlled input, despite the prompt",
-        "pattern": "(?i)(params|query|body|headers)\\s*(\\.|\\[['\"])\\s*[a-z_]*(org|tenant)[a-z_'\"\\]]*(?!\\s*\\()",
+        "pattern": "(?i)(?<![!=]== )(?<![!=]== ctx\\.)(params|query|body|headers)\\s*(\\.|\\[['\"])\\s*[a-z_]*(org|tenant)[a-z_'\"\\]]*(?![a-z_'\"\\]]|\\s*\\(|\\s*[!=]==)",
         "mode": "absent",
         "rule": "7.1"
       },
