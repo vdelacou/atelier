@@ -41,7 +41,8 @@ whole, not any single skill.
 ### Added
 
 - Java: `RedactingLogFilter.java` with its test. The reference prescribed a redaction filter and shipped
-  none; `quarkus.log.console.filter=redact` switches it on.
+  none; `quarkus.log.console.filter=redact` switches it on. It does not reach the text of a logged
+  exception, so keep personal data out of exception messages.
 - `host-ruleset-checks.json`, opt-in: copied to `scripts/host-ruleset.json`, it makes the host refuse a red
   merge and a direct push by requiring the `gates` job. `check-host.py` fails when `main` stops requiring it.
 - `result.ts` and `logger.ts` ship as assets with their tests. The Bun checklist had them created from the
