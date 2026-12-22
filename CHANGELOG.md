@@ -59,8 +59,9 @@ whole, not any single skill.
   statuses in a private repository. Copy both files.
 - Java: one `<app.package>` property names the application's package. The coverage tiers and the mutation
   scope were written against the sample's, so in a renamed repository they matched no class and passed.
-  `check-pom.sh` fails when the property names a package the tree does not have. An existing repository
-  adds the property and replaces its package in the JaCoCo and PIT configuration.
+  The tiers and the scope also reach a layer under a feature (`com.example.app.orders.domain`), which they
+  missed. `check-pom.sh` fails when a pom's sources lack the package its property names, inherited or its
+  own. An existing repository adds the property and copies the JaCoCo and PIT patterns of the canonical pom.
 - Java: the Quarkus delta carries `quarkus-maven-plugin`. Without it `package` wrote a jar that cannot start.
 - Java: the checklist creates the README that `ci-java.yml` fails without.
 - Java: `LayerRulesTest` rejects a class outside the five layers, an adapter that calls a use-case, a domain
