@@ -61,6 +61,17 @@ expect_err() {
   if "$@" >"$LOG" 2>&1; then cat "$LOG"; fail "$desc (expected non-zero exit)"; else pass "$desc"; fi
 }
 
+# Red on the gate's own words, in its output or in PMD's report (-q hides PMD's findings from the
+# console): Maven exits 1 for a compile error, a missing plugin and a formatting slip alike.
+expect_red() { # tag, desc, then the command
+  local tag="$1" desc="$2" said; shift 2
+  rm -f target/pmd.xml
+  if "$@" >"$LOG" 2>&1; then cat "$LOG"; fail "$desc (expected non-zero exit)"; return; fi
+  said=$(cat "$LOG" target/pmd.xml 2>/dev/null || true)   # a variable: with no pmd.xml the pipe would fail
+  if [[ "$said" == *"$tag"* ]]; then pass "$desc"
+  else cat "$LOG"; fail "$desc (failed, but not on '$tag')"; fi
+}
+
 # Print the body of the first fenced code block that follows a markdown heading.
 extract_fence() {
   local file="$1" heading="$2"
@@ -261,8 +272,8 @@ echo
 echo "== gates pass on a conforming tree =="
 expect_ok "spotless:check (rule 8)" ./mvnw -q spotless:check
 expect_ok "verify: -Werror compile, tests, JaCoCo tiers (rules 11, 15, coverage)" ./mvnw -q verify
-expect_ok "the five ArchUnit rules ran green inside verify (rules 37 and 20)" \
-  grep -q "Tests run: 5, Failures: 0, Errors: 0" target/surefire-reports/com.example.app.architecture.LayerRulesTest.txt
+expect_ok "the seven ArchUnit rules ran green inside verify (rules 37 and 20)" \
+  grep -q "Tests run: 7, Failures: 0, Errors: 0" target/surefire-reports/com.example.app.architecture.LayerRulesTest.txt
 
 # Rule 36 proves it can fail: a three-step chain, each test reading the step
 # the previous one left in a static field, is green in declaration order
@@ -450,6 +461,21 @@ PYEOF2
   expect_err "check-pom.sh blocks $a (rule 13)" bash scripts/check-pom.sh
   git checkout -q pom.xml
 done
+
+# An exclusion keeps a transitive mock library out, which is what the rule wants: it was read as a
+# declaration until 2026-12-22. A build extension's SNAPSHOT is as mutable as a plugin's.
+python3 - <<'PYEOF2'
+import pathlib
+p = pathlib.Path('pom.xml')
+p.write_text(p.read_text().replace('\n  <dependencies>\n', '\n  <dependencies>\n    <dependency>\n      <groupId>com.example.vendor</groupId>\n      <artifactId>client</artifactId>\n      <version>1.0.0</version>\n      <exclusions>\n        <exclusion>\n          <groupId>org.mockito</groupId>\n          <artifactId>mockito-core</artifactId>\n        </exclusion>\n      </exclusions>\n    </dependency>\n', 1))
+PYEOF2
+expect_ok "check-pom.sh passes an <exclusion> of a mock library (rule 13)" bash scripts/check-pom.sh
+sed -i.bak 's|<artifactId>client</artifactId>|<artifactId>mockito-inline</artifactId>|' pom.xml && rm pom.xml.bak
+expect_red "(rule 13)" "check-pom.sh still blocks a mock library that carries exclusions (rule 13)" bash scripts/check-pom.sh
+git checkout -q pom.xml
+sed -i.bak 's|^  <build>$|  <build>\n    <extensions>\n      <extension>\n        <groupId>com.example</groupId>\n        <artifactId>ext</artifactId>\n        <version>1.0-SNAPSHOT</version>\n      </extension>\n    </extensions>|' pom.xml && rm pom.xml.bak
+expect_red "pins a -SNAPSHOT" "check-pom.sh blocks a -SNAPSHOT build extension (rule 19)" bash scripts/check-pom.sh
+git checkout -q pom.xml
 
 # 2c. No test run is a red build: with no tests JaCoCo skips its check and the tiers
 # passed vacuously until 2026-09-27 (a new module, a deleted test tree).
@@ -669,7 +695,7 @@ rm -rf src/main/java/com/example/app/api src/test/java/com/example/app/api
 # 5. spotless:check fails on a misformatted file.
 printf 'package com.example.app.domain;\n\npublic class Ugly{public static int x(){return 1;}}\n' \
   > src/main/java/com/example/app/domain/Ugly.java
-expect_err "spotless:check blocks a misformatted file" ./mvnw -q spotless:check
+expect_red "format violations" "spotless:check blocks a misformatted file" ./mvnw -q spotless:check
 rm src/main/java/com/example/app/domain/Ugly.java
 
 # 5b. "No wildcard imports" is a check since 2026-09-27 (Spotless forbidWildcardImports);
@@ -694,7 +720,7 @@ public interface Raw {
   }
 }
 EOF
-expect_err "-Werror blocks a rawtypes warning (rule 15)" ./mvnw -q compile
+expect_red "warnings found and -Werror specified" "-Werror blocks a rawtypes warning (rule 15)" ./mvnw -q compile
 rm src/main/java/com/example/app/domain/Raw.java
 
 # 6a. Rule 37: the dependency rule as a test. A domain class that imports a
@@ -721,7 +747,7 @@ rm src/main/java/com/example/app/domain/Leaky.java
 # 6a-bis. Rule 20 (2026-09-19): file IO stays at the edges. A domain class reading the
 # disk through java.nio.file compiles and fails LayerRulesTest; the same import in infra
 # is the sanctioned place and stays green (proven in the conforming pass above, where
-# the five rules run over the skeleton).
+# the rules run over the skeleton).
 cat > src/main/java/com/example/app/domain/DiskReader.java <<'EOF'
 package com.example.app.domain;
 
@@ -741,12 +767,99 @@ elif grep -q "Architecture Violation" "$LOG"; then pass "LayerRulesTest rejects 
 else cat "$LOG"; fail "LayerRulesTest: mvn test failed, but not on an Architecture Violation"; fi
 rm src/main/java/com/example/app/domain/DiskReader.java
 
+# 6a-ter. The paths the first rules missed (2026-12-22): a class outside the five layers was invisible
+# to every rule, so the domain reached a use-case through it; infra called a use-case; and the
+# file ban named six java.io classes while PrintWriter("x") opens a file as well.
+arch_red() { # the ArchUnit rule that must fire, desc, file under the app package; stdin the class
+  mkdir -p "$(dirname "src/main/java/com/example/app/$3")"
+  cat > "src/main/java/com/example/app/$3"
+  expect_red "LayerRulesTest.$1" "$2" ./mvnw -q test -Dtest=LayerRulesTest
+  rm "src/main/java/com/example/app/$3"
+}
+arch_red everyClassHasALayer "LayerRulesTest rejects a class outside the five layers (rule 37)" shared/Db.java <<'EOF'
+package com.example.app.shared;
+
+import com.example.app.usecases.RegisterUser;
+
+public final class Db {
+  private Db() {}
+
+  public static Class<?> peek() {
+    return RegisterUser.class;
+  }
+}
+EOF
+rmdir src/main/java/com/example/app/shared
+arch_red infraCallsNoUseCase "LayerRulesTest rejects an adapter calling a use-case (rule 37)" infra/Caller.java <<'EOF'
+package com.example.app.infra;
+
+import com.example.app.usecases.RegisterUser;
+
+public final class Caller {
+  private Caller() {}
+
+  public static Class<?> peek() {
+    return RegisterUser.class;
+  }
+}
+EOF
+cat > src/main/java/com/example/app/infra/SqlUserStore.java <<'EOF'
+package com.example.app.infra;
+
+import com.example.app.domain.Email;
+import com.example.app.domain.Ok;
+import com.example.app.domain.Result;
+import com.example.app.usecases.ports.UserStore;
+
+public final class SqlUserStore implements UserStore {
+  @Override
+  public Result<Void, String> save(Email email) {
+    return new Ok<>(null);
+  }
+}
+EOF
+expect_ok "LayerRulesTest passes an adapter implementing its port (rule 37)" ./mvnw -q test -Dtest=LayerRulesTest
+rm -r src/main/java/com/example/app/infra
+for opener in java.io.PrintWriter java.util.Formatter java.util.zip.ZipFile; do
+  arch_red noFileOpenersInTheCore "LayerRulesTest rejects a domain class opening a file through $opener (rule 20)" domain/Opener.java <<EOF
+package com.example.app.domain;
+
+public final class Opener {
+  private Opener() {}
+
+  public static void open(String p) throws java.io.IOException {
+    new $opener(p).close();
+  }
+}
+EOF
+done
+cat > src/main/java/com/example/app/domain/Plain.java <<'EOF'
+package com.example.app.domain;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.StringWriter;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+
+public record Plain(BigDecimal amount, Instant at, int[] raw) {
+  public static String join(List<String> xs, InputStream in) throws IOException {
+    var w = new StringWriter();
+    w.append(String.format("%d", in.read())).append(String.join(",", xs));
+    return w.toString();
+  }
+}
+EOF
+expect_ok "LayerRulesTest passes a domain class on ordinary JDK types (rules 37 and 20)" ./mvnw -q test -Dtest=LayerRulesTest
+rm src/main/java/com/example/app/domain/Plain.java
+
 # 6b. Rule 35: PMD blocks a method of cyclomatic complexity 11 (ten guards)
 # and passes complexity 10 (nine), pinning the boundary. pmd:check alone, so
 # the JaCoCo tier does not also fail on the untested planted class.
 gen_guards() { { echo 'package com.example.app.domain;'; echo ''; echo 'public final class Branchy {'; echo '  private Branchy() {}'; echo ''; echo '  public static int score(int[] v) {'; local i=1; while [ "$i" -le "$1" ]; do echo "    if (v[$i] > $i) return $i;"; i=$((i + 1)); done; echo '    return 0;'; echo '  }'; echo '}'; } > src/main/java/com/example/app/domain/Branchy.java; }
 gen_guards 10
-expect_err "PMD blocks a method of cyclomatic complexity 11 (rule 35)" ./mvnw -q pmd:check
+expect_red 'rule="CyclomaticComplexity"' "PMD blocks a method of cyclomatic complexity 11 (rule 35)" ./mvnw -q pmd:check
 gen_guards 9
 expect_ok "PMD accepts complexity 10, the cap itself" ./mvnw -q pmd:check
 rm src/main/java/com/example/app/domain/Branchy.java
@@ -775,6 +888,24 @@ expect_err "PMD blocks System.err and printStackTrace (rule 4)" ./mvnw -q pmd:ch
 expect_ok "the PMD violations are SystemPrintln and NoPrintStackTrace, not a bystander" \
   bash -c 'grep -q "rule=\"SystemPrintln\"" target/pmd.xml && grep -q "rule=\"NoPrintStackTrace\"" target/pmd.xml'
 rm src/main/java/com/example/app/domain/Shouty.java
+# Both rules above look at calls, so a method reference passed until 2026-12-22.
+cat > src/main/java/com/example/app/domain/Referring.java <<'EOF'
+package com.example.app.domain;
+
+import java.util.List;
+
+public final class Referring {
+  private Referring() {}
+
+  public static void shout(List<String> lines, List<Exception> failures) {
+    lines.forEach(System.out::println);
+    failures.forEach(Throwable::printStackTrace);
+  }
+}
+EOF
+expect_red 'rule="NoSystemStreams"' "PMD blocks System.out::println (rule 4)" ./mvnw -q pmd:check
+expect_ok "PMD blocks Throwable::printStackTrace in the same run (rule 4)" grep -q 'rule="NoPrintStackTrace"' target/pmd.xml
+rm src/main/java/com/example/app/domain/Referring.java
 
 # 6c. Rule 15, the Java half (2026-09-08), three layers each proven red. The PMD rule
 # flags @SuppressWarnings in verify (the rule name lands in target/pmd.xml; -q hides
@@ -799,7 +930,7 @@ rm src/main/java/com/example/app/domain/Quiet.java
 gen_guards 10
 sed -i.bak 's|public static int score(int\[\] v) {|public static int score(int[] v) { // NOPMD|' src/main/java/com/example/app/domain/Branchy.java && rm src/main/java/com/example/app/domain/Branchy.java.bak
 grep -q "NOPMD" src/main/java/com/example/app/domain/Branchy.java || { fail "fixture: the NOPMD marker was not planted"; }
-expect_err "a // NOPMD comment is inert: complexity 11 behind it is still red (rule 15)" ./mvnw -q pmd:check
+expect_red 'rule="CyclomaticComplexity"' "a // NOPMD comment is inert: complexity 11 behind it is still red (rule 15)" ./mvnw -q pmd:check
 rm src/main/java/com/example/app/domain/Branchy.java
 cat > src/main/java/com/example/app/domain/Quiet.java <<'EOF'
 package com.example.app.domain;
@@ -847,6 +978,20 @@ suppression_red "check-no-suppressions.sh blocks a staged suppression in a Maven
 suppression_red "check-no-suppressions.sh --all reads a Maven module (rule 15)" --all
 git rm -q --cached billing/src/main/java/b/Quiet.java
 rm -r billing
+# Rule 36 (2026-12-22): one annotation switches the random orderers off for its class, and the
+# order-dependent chain above then stayed green under every seed with every gate green.
+printf 'package com.example.app.domain;\n\nimport org.junit.jupiter.api.MethodOrderer;\nimport org.junit.jupiter.api.TestMethodOrder;\n\n@TestMethodOrder(MethodOrderer.MethodName.class)\nclass FixedOrderTest {}\n' \
+  > src/test/java/com/example/app/domain/FixedOrderTest.java
+git add src/test/java/com/example/app/domain/FixedOrderTest.java
+expect_red "(rule 36)" "check-no-suppressions.sh blocks a staged @TestMethodOrder (rule 36)" bash scripts/check-no-suppressions.sh
+expect_red "(rule 36)" "check-no-suppressions.sh --all blocks @TestMethodOrder (rule 36)" bash scripts/check-no-suppressions.sh --all
+git rm -q --cached src/test/java/com/example/app/domain/FixedOrderTest.java
+rm src/test/java/com/example/app/domain/FixedOrderTest.java
+printf 'package com.example.app.domain;\n\n@Order(1)\npublic final class Ranked {}\n' > src/main/java/com/example/app/domain/Ranked.java
+git add src/main/java/com/example/app/domain/Ranked.java
+expect_ok "check-no-suppressions.sh passes another library's @Order in production code" bash scripts/check-no-suppressions.sh
+git rm -q --cached src/main/java/com/example/app/domain/Ranked.java
+rm src/main/java/com/example/app/domain/Ranked.java
 
 
 # 7. The JaCoCo 100 tier blocks an untested domain class.
@@ -859,8 +1004,21 @@ public interface Untested {
   }
 }
 EOF
-expect_err "JaCoCo tier blocks an untested domain class" ./mvnw -q verify
+expect_red "Rule violated for package com.example.app.domain: lines covered ratio" "JaCoCo tier blocks an untested domain class" ./mvnw -B verify
 rm src/main/java/com/example/app/domain/Untested.java
+# The 80 tier, never seen red until 2026-12-22.
+mkdir -p src/main/java/com/example/app/infra
+cat > src/main/java/com/example/app/infra/Untested.java <<'EOF'
+package com.example.app.infra;
+
+public interface Untested {
+  static int dead(int n) {
+    return n + 1;
+  }
+}
+EOF
+expect_red "Rule violated for package com.example.app.infra: lines covered ratio" "JaCoCo tier blocks an untested infra class" ./mvnw -B verify
+rm -r src/main/java/com/example/app/infra
 
 # 8. PIT blocks a covered-but-unasserted method (line coverage green, mutants survive).
 cat > src/main/java/com/example/app/domain/Unasserted.java <<'EOF'
@@ -884,11 +1042,11 @@ class UnassertedTest {
   }
 }
 EOF
-expect_err "PIT blocks surviving mutants behind green line coverage" \
+expect_red "below threshold" "PIT blocks surviving mutants behind green line coverage" \
   ./mvnw -q test-compile org.pitest:pitest-maven:mutationCoverage
 # The narrowed run sees the same violation: the new class is untracked, so it
 # is in pit-changed.sh's scope, and PIT on that one class alone is red.
-expect_err "pit-changed.sh catches the surviving mutants in an untracked new class" \
+expect_red "below threshold" "pit-changed.sh catches the surviving mutants in an untracked new class" \
   bash -c 'BASE=HEAD bash scripts/pit-changed.sh'
 rm src/main/java/com/example/app/domain/Unasserted.java src/test/java/com/example/app/domain/UnassertedTest.java
 
@@ -1101,7 +1259,7 @@ public final class Later {
 }
 EOF
 expect_ok "LayerRulesTest rejects a domain class returning Mutiny's Uni (rule 37)" \
-  bash -c 'mvn -B -q test -Dtest=LayerRulesTest > arch.log 2>&1; st=$?; grep -q "domainKnowsNoFramework" arch.log && [ "$st" -ne 0 ]'
+  bash -c 'mvn -B -q test -Dtest=LayerRulesTest > arch.log 2>&1; st=$?; grep -q "domainKnowsOnlyTheJdk" arch.log && [ "$st" -ne 0 ]'
 rm src/main/java/com/example/app/domain/Later.java arch.log
 
 echo "== the CVE watchdog is armed (audit-java.yml; the plugin's own default never fails) =="
