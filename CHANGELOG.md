@@ -49,6 +49,14 @@ whole, not any single skill.
 
 ### Fixed
 
+- Java: `LayerRulesTest` rejects a class outside the five layers, an adapter that calls a use-case, a domain
+  class that depends on anything but itself and the JDK, and every JDK class that opens a file by name. A
+  path through a `shared` package, `new PrintWriter("x")` and an infra-to-use-case call all passed. Copy
+  the new file over the old one; a package outside the five layers needs a home before it is green.
+- Java: rule 4's PMD rules see `System.out::println` and `Throwable::printStackTrace`, and
+  `check-no-suppressions.sh` rejects `@TestMethodOrder`, `@TestClassOrder` and `@Order` in test sources, one
+  of which switched rule 36's random order off for its class.
+- Java: `check-pom.sh` passes a mock library inside `<exclusions>` and rejects a SNAPSHOT build extension.
 - The references no longer call CI "the required merge check": the default ruleset requires none. `land.yml`
   merges only on green, and after a direct push to `main` CI is the alarm.
 - Examples that broke the rules they teach. The eval runner in `ai.md` is called and fails closed on a bad
