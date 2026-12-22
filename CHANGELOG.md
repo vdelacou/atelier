@@ -20,6 +20,13 @@ whole, not any single skill.
 
 ### Changed
 
+- atelier-review-me: the file map covers `src/presenter`, `src/composition`, `src/lib` and `src/config`, the
+  gate-file list names every shipped gate, and adopt mode holds each CI step a legacy tree cannot pass,
+  restoring them one at a time. It held none, so a brownfield repository's first push failed.
+- atelier-greenfield: finds the skill's assets in a project or plugin install too, checks for `python3`
+  before scaffolding, and plants a mock among its red proofs.
+- atelier-distill: an entry deleted as noise is an outcome its ledger accepts, as the doctrine already said.
+- Java is Maven only, everywhere. Three places disagreed on Gradle.
 - Rule 26 is now "Don't expose clients or private people": never add a client's name, or a private
   person's name or contact details, to a file unless the user asked for it. The user's own name and
   company are fine anywhere. It has no gate; the agent and atelier-review-me hold it. Canon 13.5 is

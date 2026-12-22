@@ -55,7 +55,7 @@ Answered 2026-12-21: E1-E6 all as recommended (the first option of each).
 8. [x] Doctrine text: F22 ai.md runner fails closed, F23 per E1, F24 GOOD examples as injected
    Result adapters, F25 `redirect: 'manual'`, F26 "any hard rule", N10, N11, N12. Done:
    citations reanchored, owner reads and locks; tier 1 conformance after.
-9. [ ] Companions: F28 adopt holds ci.yml's gates too, F30 review-me map, F31 gate-file list,
+9. [x] Companions: F28 adopt holds ci.yml's gates too, F30 review-me map, F31 gate-file list,
    N13, N14, N15 em dashes (then trigger eval), N16, N17, N21, N22, E6. Done: cascade swept,
    frontmatter valid, trigger eval for greenfield.
 
@@ -89,6 +89,8 @@ cite the gates the earlier steps change.
   Winston adapter ship with tests as assets, and the Bun smoke copies them as the checklist does.
 - Step 8 done on branch `fix/council-doctrine` (F22-F26, N10-N12, E1): the opt-in ruleset is
   `host-ruleset-checks.json`. Tier 1 conformance runs once, after step 9, over steps 5-9 together.
+- Step 9 done on branch `fix/council-companions` (F28, F30, F31, N13-N15, N17, N21, E6). N16 and N22 fell
+  away with rule 26's gate. The review skill's step 3 still carried rule 26's old ban: fixed here.
 - Standing approval from the owner, 2026-12-22: commit, push and open the pull request for the rule 26
   change and for each remaining step (3, 4, 5, 7, 8, 9) without asking each time, one pull request per
   step, landing on green CI. Stop and ask when a step needs an owner's decision or goes beyond this
