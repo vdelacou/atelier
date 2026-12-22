@@ -2839,15 +2839,15 @@ public Verification verifyFix(String owner) {
 ```
 
 ### 13.5 The agent proposes, the human disposes
-**Do:** Give every AI agent in the development loop a standing working agreement: tests and the safety net are confirmation-gated (an agent proposes a new or changed test and waits for an explicit yes), landing is human (no commit, push, publish, or deploy on the agent's own initiative), and artifacts stay identity-clean (a person's name, employer, or client appears in commit metadata where attribution is deliberate, never in file contents). The agent's change reaches main through the same separated duties as any author's (13.2).
-**Don't:** Let an agent silently weaken a failing test to green, land its own work, or bake personal identity into files, and then call the result reviewed because a human once approved the session.
+**Do:** Give every AI agent in the development loop a standing working agreement: tests and the safety net are confirmation-gated (an agent proposes a new or changed test and waits for an explicit yes), landing is human (no commit, push, publish, or deploy on the agent's own initiative), and artifacts expose nobody (no client's name and no private person's details in a file unless the user asked for it; the author's own name and company are theirs to use). The agent's change reaches main through the same separated duties as any author's (13.2).
+**Don't:** Let an agent silently weaken a failing test to green, land its own work, or write a client's name into a file unasked, and then call the result reviewed because a human once approved the session.
 
 Stack-agnostic (the artifact is the agent's standing instructions, e.g. the repo's agent context file):
 ```md
 <!-- CLAUDE.md / AGENTS.md -- the working agreement rides in repo context, not in goodwill -->
 - Tests are confirmation-gated: propose the test or the change to one, wait for an explicit yes.
 - Never commit, push, publish, or deploy on your own initiative; staging is yours, landing is mine.
-- No person, employer, or client named in file contents; attribution lives in commit metadata.
+- Never put a client's name or a private person's details in a file unless I ask.
 ```
 
 ## Pillar 14: Pave the road
