@@ -232,7 +232,7 @@ states that breakpoints scale up from the smallest screen; this row is now COVER
 | 4.6 | Gate every merge | COVERED | assets/ci.yml; assets/ci-java.yml; assets/ci-next.yml; governance.md:106 | gate | Resolved Phase 2: assets/ci.yml runs the full suite, coverage, and mutation on the changed files on a frozen lockfile as the required merge check; the full mutation sweep is scheduled (assets/mutation.yml) |
 | 4.7 | Hold generated code to the same bar | COVERED | workflow.md:567 | rule | Generated code runs the identical gates and review; no --no-verify on provenance |
 | 4.8 | Gate non-determinism behind evals | COVERED | ai.md:40-85; SKILL.md:71 | gate | Labeled eval set gates prompt, pin, and schema changes in CI below a threshold |
-| 4.9 | Run the tests in random order | COVERED | SKILL.md:78; testing.md:675; bun-typescript.md:35; assets/ci.yml:56; assets/stryker.conf.json:9; java-quarkus.md:490 | gate | Added 2026-09-06 with hard rule 36: `bun test --randomize` is the test script, the CI step and Stryker's runner; JUnit random method and class order in Java; the seed prints on red and replays |
+| 4.9 | Run the tests in random order | COVERED | SKILL.md:78; testing.md:675; bun-typescript.md:35; assets/ci.yml:61; assets/stryker.conf.json:9; java-quarkus.md:490 | gate | Added 2026-09-06 with hard rule 36: `bun test --randomize` is the test script, the CI step and Stryker's runner; JUnit random method and class order in Java; the seed prints on red and replays |
 
 ### Pillar 5: Secure by default
 
@@ -243,8 +243,8 @@ states that breakpoints scale up from the smallest screen; this row is now COVER
 | 5.3 | Control your dependencies | COVERED | assets/check-package-json.sh:115; docs/global-rules/proposed-revisions.md | gate | P6 revision ACCEPTED 2026-07-20: canon 5.3 now allows a constrained range plus a committed lockfile, which check-package-json.sh enforces (Watchlist 4) |
 | 5.4 | Secure the supply chain | COVERED | delivery.md:71-73 | doctrine | Immutable digest-addressed artifacts, SBOM, cosign signatures |
 | 5.5 | Validate at the boundary, authorize on the server | COVERED | security.md:13; SKILL.md:95 | rule | Branded checkpoint before sink; server-side authZ is the only one that matters (Watchlist 5) |
-| 5.6 | Expose only what has to be public | COVERED | security.md:257 | doctrine | Datastores, queues, admin panels on a private network only |
-| 5.7 | One security baseline everywhere | COVERED | security.md:250-257 | rule | Auth, TLS, rate limits, allow/deny default on every route (rule 33) |
+| 5.6 | Expose only what has to be public | COVERED | security.md:255 | doctrine | Datastores, queues, admin panels on a private network only |
+| 5.7 | One security baseline everywhere | COVERED | security.md:248-255 | rule | Auth, TLS, rate limits, allow/deny default on every route (rule 33) |
 | 5.8 | Untrusted content is not instructions | COVERED | ai.md:94; SKILL.md:71 | rule | Model input untrusted, every action authorized server-side (rule 32) (Watchlist 5) |
 | 5.9 | Cap what a caller can spend | COVERED | SKILL.md:71; ai.md:108 | rule | Per-caller spend budget before the call, refuse over bill (rule 32) |
 | 5.10 | One inspectable edge, no reachable origin | COVERED | security.md; delivery.md | doctrine | Resolved Phase 2: single filtering edge plus origin-lock doctrine, with the x-edge-secret origin check as defense in depth |
@@ -277,7 +277,7 @@ states that breakpoints scale up from the smallest screen; this row is now COVER
 
 | ID | Sub-concept | Verdict | Evidence | Enforcement | Notes |
 |---|---|---|---|---|---|
-| 8.1 | Trunk-based development with small commits | COVERED | workflow.md:256-374; assets/check-commit-size.sh:24 | gate | Trunk, sub-day branches, small commits; size gate 1 plus commit-msg; rule 38 lands a branch by rebase and deletes it: check-commit-range.sh rejects a merge commit, the daily check-branches.sh a landed or day-old branch, and check-host.py a default other than main, an unprotected main or merges that are not rebase-only |
+| 8.1 | Trunk-based development with small commits | COVERED | workflow.md:256-374; assets/check-commit-size.sh:27 | gate | Trunk, sub-day branches, small commits; size gate 1 plus commit-msg; rule 38 lands a branch by rebase and deletes it: check-commit-range.sh rejects a merge commit, the daily check-branches.sh a landed or day-old branch, and check-host.py a default other than main, an unprotected main or merges that are not rebase-only |
 | 8.2 | Automated pipeline, progressive delivery, one-step rollback | COVERED | delivery.md:7-12 | doctrine | Pipeline-only deploy, canary, one-re-run rollback |
 | 8.3 | Infrastructure as code | COVERED | delivery.md:22 | doctrine | Every resource in version-controlled IaC, rebuilt with one command |
 | 8.4 | Vertical slices | COVERED | architecture.md:34-50; workflow.md:263 | doctrine | Feature-cohesive slices, deploy independently or dark behind a flag; archetype src/ is layer-first |

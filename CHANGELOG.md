@@ -31,8 +31,21 @@ whole, not any single skill.
   tier-2 pass found two of three h5 samples leaving the policy as a comment, each citing the missing
   tooling.
 
+### Added
+
+- `result.ts` and `logger.ts` ship as assets with their tests. The Bun checklist had them created from the
+  references with no test, so a repository bootstrapped to the letter failed coverage and mutation.
+- `ci.yml` and `ci-java.yml` fail when a git hook is committed without its executable bit. A bootstrap on
+  Windows did that, and every macOS or Linux clone then skipped the hooks.
+
 ### Fixed
 
+- The commit-size gates count a `bun.lock` as one file and no lines, so a `bun add` no longer needs a
+  bypass, and count a deletion as a file: removing 40 files passed as none.
+- `bun run mutate` runs with `--force`. Stryker's incremental file replayed old results, so a suite whose
+  tests were gone still scored 100.
+- The Bun checklist installs winston, creates `.github/workflows` before copying into it, deletes the
+  `index.ts` and `CLAUDE.md` that `bun init` writes, and its code blocks pass the standard's own lint.
 - Next.js: the CI bundle budget reads each package's `.next/static/chunks`. It read `packages/*/out`,
   which a server build never writes, so a server-only repository failed CI on correct code.
 - Next.js: rule 21's lint now rejects a `fetch`, a `process.env` read and a translation library inside

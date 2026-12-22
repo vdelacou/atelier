@@ -48,7 +48,7 @@ Answered 2026-12-21: E1-E6 all as recommended (the first option of each).
 6. [x] Landing: F38 concurrency group (check-workflow-assets requires it), F39 PR lookup fails
    closed, F40 legacy statuses, F41 fork guard required and head repo checked, E3, N18 bypass
    actors. Done: land-on-green selftest red cases for F39 and F41.
-7. [ ] Bun bootstrap: F32 Result helpers and Winston adapter ship with tests, F33 sweep uses
+7. [x] Bun bootstrap: F32 Result helpers and Winston adapter ship with tests, F33 sweep uses
    `--force`, F34 `bun add winston`, F35 prettier-clean snippets and index.ts removed, F37
    `--chmod=+x`, F29 drop bun init's CLAUDE.md, F36 red proof via `--selftest`, N20, E5. Done:
    smoke-test.sh follows the checklist's real result.ts, not a cut-down copy.
@@ -84,6 +84,9 @@ cite the gates the earlier steps change.
   checks, a second fixture following the documented packages/ layout with a static and a server
   package. For step 7: the Bun reference's redaction uses `.replace(/../g)`, which its own lint
   rejects (unicorn/prefer-string-replace-all); the Next copy uses replaceAll.
+  Landed as PR #42.
+- Step 7 done on branch `fix/council-bun` (F29, F32-F37, N1, N20, E5): the Result helpers and the
+  Winston adapter ship with tests as assets, and the Bun smoke copies them as the checklist does.
 - Standing approval from the owner, 2026-12-22: commit, push and open the pull request for the rule 26
   change and for each remaining step (3, 4, 5, 7, 8, 9) without asking each time, one pull request per
   step, landing on green CI. Stop and ask when a step needs an owner's decision or goes beyond this
