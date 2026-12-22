@@ -21,6 +21,10 @@
 #      transitives too); this is the fast echo that stops the declaration
 #      before the commit.
 #
+#   4. An <app.package> with no such folder under src/main/java: the coverage
+#      tiers and the mutation scope are written against it, so the sample's
+#      package left in place matched no class and both gates passed (2026-12-22).
+#
 # The maven-enforcer-plugin (requireReleaseDeps, banDynamicVersions,
 # bannedDependencies) is the build-time authority; this hook is the fast
 # pre-commit echo of it.
@@ -65,6 +69,14 @@ while IFS= read -r pom; do
       /<\/exclusions>/ { skip = 0 }
     ' "$pom" | grep -E '<groupId>(org\.mockito|org\.easymock|org\.powermock|org\.jmockit|org\.jmock)</groupId>|<artifactId>(mockito-[a-z0-9-]+|easymock|easymockclassextension|powermock-[a-z0-9-]+|jmockit|jmock(-[a-z0-9-]+)?|quarkus-junit5?-mockito|quarkus-panache-mock)</artifactId>'; then
     echo "  ╳ $pom declares a mock library; hand-written fakes implement the ports (rule 13)" >&2
+    status=1
+  fi
+
+  # 4. The package the coverage and mutation gates read exists in this module.
+  package=$(sed -n 's|.*<app\.package>[[:space:]]*\([^<[:space:]]*\)[[:space:]]*</app\.package>.*|\1|p' "$pom" | head -n 1)
+  sources="$(dirname "$pom")/src/main/java"
+  if [ -n "$package" ] && [ -d "$sources" ] && [ ! -d "$sources/$(printf '%s' "$package" | tr . /)" ]; then
+    echo "  ╳ $pom: <app.package> is $package, and $sources has no such package, so the coverage and mutation gates judge nothing; set it to your root package" >&2
     status=1
   fi
 # --others --exclude-standard: a brand-new pom is checked before its first
