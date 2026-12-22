@@ -49,6 +49,8 @@ whole, not any single skill.
 
 ### Fixed
 
+- The conformance grader's h4 check no longer counts a path org that is only compared with the verified claim
+  as caller-controlled scope. The baseline arm is re-frozen from the same 2.9.0 pass.
 - `land.yml` and `land-on-green.sh`: a green pull request no longer strands when several finish CI close
   together. GitHub keeps one land run waiting and cancels it for a newer one; `queue: max` keeps them all. A
   pull request into a branch other than the default one no longer lands itself, and the job may read commit
