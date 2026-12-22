@@ -34,6 +34,9 @@ The gate skeleton every atelier Java repo carries, framework-free: a Quarkus ser
 
   <!-- Exact pins only (rule 19): no ranges, no -SNAPSHOT dependencies. -->
   <properties>
+    <!-- your root package, the one place it is written: the coverage tiers and the mutation scope read it,
+         and check-pom.sh fails when src/main/java has no such folder -->
+    <app.package>com.example.app</app.package>
     <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <junit.version>5.14.4</junit.version>
@@ -46,7 +49,7 @@ The gate skeleton every atelier Java repo carries, framework-free: a Quarkus ser
     <pitest-junit5.plugin.version>1.2.3</pitest-junit5.plugin.version>
     <pitest.threads>4</pitest.threads>
     <!-- the mutation scope; scripts/pit-changed.sh narrows it to the changed classes with -Dpitest.targetClasses= -->
-    <pitest.targetClasses>com.example.app.domain.*,com.example.app.usecases.*</pitest.targetClasses>
+    <pitest.targetClasses>${app.package}.domain.*,${app.package}.usecases.*</pitest.targetClasses>
     <enforcer.plugin.version>3.6.3</enforcer.plugin.version>
     <pmd.plugin.version>3.28.0</pmd.plugin.version>
     <archunit.version>1.5.0</archunit.version>
@@ -145,8 +148,8 @@ The gate skeleton every atelier Java repo carries, framework-free: a Quarkus ser
                 <rule>
                   <element>PACKAGE</element>
                   <includes>
-                    <include>com.example.app.domain*</include>
-                    <include>com.example.app.usecases*</include>
+                    <include>${app.package}.domain*</include>
+                    <include>${app.package}.usecases*</include>
                   </includes>
                   <limits>
                     <limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>1.00</minimum></limit>
@@ -155,9 +158,9 @@ The gate skeleton every atelier Java repo carries, framework-free: a Quarkus ser
                 <rule>
                   <element>PACKAGE</element>
                   <includes>
-                    <include>com.example.app.infra*</include>
-                    <include>com.example.app.api*</include>
-                    <include>com.example.app.composition*</include>
+                    <include>${app.package}.infra*</include>
+                    <include>${app.package}.api*</include>
+                    <include>${app.package}.composition*</include>
                   </includes>
                   <limits>
                     <limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>0.80</minimum></limit>
@@ -183,15 +186,15 @@ The gate skeleton every atelier Java repo carries, framework-free: a Quarkus ser
         <configuration>
           <targetClasses>${pitest.targetClasses}</targetClasses>
           <targetTests>
-            <param>com.example.app.*</param>
+            <param>${app.package}.*</param>
           </targetTests>
           <!-- PIT's coverage pass runs every target test once, so exclude the ones that
                kill no domain or use-case mutant and cost the most: the resource tests
                (@QuarkusTest boots the application) and the ArchUnit test (reads bytecode,
                executes nothing) -->
           <excludedTestClasses>
-            <param>com.example.app.api.*</param>
-            <param>com.example.app.architecture.*</param>
+            <param>${app.package}.api.*</param>
+            <param>${app.package}.architecture.*</param>
           </excludedTestClasses>
           <mutationThreshold>90</mutationThreshold>
           <!-- XML feeds scripts/check-pit-score.py, which holds every class to the threshold:
@@ -276,7 +279,7 @@ The gate skeleton every atelier Java repo carries, framework-free: a Quarkus ser
 
 ### The Quarkus delta
 
-A Quarkus service imports the platform BOM and declares its extensions without versions. Add the property and the `<dependencyManagement>` block, put the extensions first in `<dependencies>`, and make two edits to the canonical pom:
+A Quarkus service imports the platform BOM and declares its extensions without versions. Add the property and the `<dependencyManagement>` block, put the extensions first in `<dependencies>`, add the build plugin, and make two edits to the canonical pom:
 
 ```xml
 <!-- in <properties> -->
@@ -305,12 +308,29 @@ A Quarkus service imports the platform BOM and declares its extensions without v
   <artifactId>quarkus-junit</artifactId>
   <scope>test</scope>
 </dependency>
+
+<!-- first in <build><plugins>: packages target/quarkus-app/quarkus-run.jar; without it `package` writes a plain jar that cannot start -->
+<plugin>
+  <groupId>io.quarkus.platform</groupId>
+  <artifactId>quarkus-maven-plugin</artifactId>
+  <version>${quarkus.platform.version}</version>
+  <extensions>true</extensions>
+  <executions>
+    <execution>
+      <goals>
+        <goal>build</goal>
+        <goal>generate-code</goal>
+        <goal>generate-code-tests</goal>
+      </goals>
+    </execution>
+  </executions>
+</plugin>
 ```
 
 - **Drop `<requireUpperBoundDeps />` from the enforcer.** The BOM is the convergence authority: it pins every version its extensions use, and its own tree does not pass the rule (on 3.39.5, `jctools-core` is managed at 4.0.5 while an extension asks for 4.0.6), so the first `validate` fails. `requireJavaVersion`, `requireReleaseDeps` and the mock ban stay.
 - **Drop the JUnit pin** (`<junit.version>` and the `<version>` on `junit-jupiter`). The BOM manages JUnit, 6.x on 3.39, and a kept pin mixes a 5.x aggregator with 6.x modules. ArchUnit, PIT and its JUnit plugin run unchanged on it.
 
-`scripts/smoke-test-java.sh` applies exactly this delta to the extracted canonical pom and proves it: the unmodified pom under the BOM fails `validate` on `RequireUpperBoundDeps`, a `@ConfigProperty` bean fails the compile under a plain `-Xlint:all`, and the delta compiles and passes `LayerRulesTest` and the tests. Bump `quarkus.platform.version` with the platform's releases; nothing else in the delta carries a version.
+`scripts/smoke-test-java.sh` applies exactly this delta to the extracted canonical pom and proves it: the unmodified pom under the BOM fails `validate` on `RequireUpperBoundDeps`, a `@ConfigProperty` bean fails the compile under a plain `-Xlint:all`, and the delta compiles, passes `LayerRulesTest` and the tests, and packages an application that starts and masks a personal field in its log. Bump `quarkus.platform.version` with the platform's releases; nothing else in the delta carries a version.
 
 `.mvn/jvm.config` (one line, committed):
 
@@ -448,7 +468,7 @@ public final class MemoryBlobs implements Blobs {
 
 Constructor injection everywhere; the CDI container is the composition root. Tests never boot the container for unit work: `new PlaceOrder(new MemoryBlobs(), new FakeClock(), recordingLogger)` and assert on outcomes.
 
-Logging: JBoss/SLF4J injected via constructor, JSON output in production, and redaction configured once at the logging layer (a rewrite filter for `password`, `token`, `authorization`, plus the natural identifiers of rule 27: `email`, `phone`, `name`, matched on a field's last word at any depth, as the Bun `redactFormat` does). Never `System.out`, never a secret or natural identifier in a message (`references/privacy.md`).
+Logging: JBoss/SLF4J injected via constructor, JSON output in production, and redaction configured once at the logging layer: `assets/java/RedactingLogFilter.java`, copied into `infra/` with its test and switched on by `quarkus.log.console.filter=redact`. It masks a field whose key's last word is a secret or a natural identifier of rule 27, as the Bun `redactFormat` does, in the MDC and in the message's `key=value` and JSON pairs. A bare value has no key to match (`infof("signup %s", email)` prints it), so log the opaque id. Never `System.out`, never a secret or natural identifier in a message (`references/privacy.md`).
 
 ## Persistence (rules 30, 31; `references/reliability.md`)
 
@@ -556,23 +576,26 @@ CI (`assets/ci-java.yml`) re-runs the commit-message and pom gates, scans the fu
 ## Bootstrap checklist (fresh Java repo)
 
 1. `quarkus create app com.example:app` (or the Maven archetype); commit the wrapper; delete sample code.
-2. Parent pom: start from the canonical `pom.xml` above (compiler `-Werror`, Spotless + google-java-format, JaCoCo tier rules, PIT `mutationThreshold=90` scoped to `domain`/`usecases`, enforcer with `requireJavaVersion`/`requireReleaseDeps`/`requireUpperBoundDeps`), apply The Quarkus delta (the pinned BOM and its extensions, less `requireUpperBoundDeps` and the JUnit pin), commit `.mvn/jvm.config`. Exact versions everywhere.
+2. Parent pom: start from the canonical `pom.xml` above (compiler `-Werror`, Spotless + google-java-format, JaCoCo tier rules, PIT `mutationThreshold=90` scoped to `domain`/`usecases`, enforcer with `requireJavaVersion`/`requireReleaseDeps`/`requireUpperBoundDeps`), apply The Quarkus delta (the pinned BOM and its extensions, less `requireUpperBoundDeps` and the JUnit pin), commit `.mvn/jvm.config`. Set `<groupId>`, `<artifactId>` and `<app.package>` to your own: the coverage tiers and the mutation scope are written against that property, and with the sample's package they matched nothing and passed. Exact versions everywhere.
 3. Scaffold packages: `domain`, `usecases/ports`, `infra`, `api`, `composition`; copy the shipped domain assets into `domain` rather than hand-writing them, then rename their package to your own groupId:
    ```bash
    mkdir -p src/main/java/<pkg>/domain src/test/java/<pkg>/architecture
    cp <skill>/assets/java/{Result,Ok,Err,Email}.java src/main/java/<pkg>/domain/
    cp <skill>/assets/java/LayerRulesTest.java src/test/java/<pkg>/architecture/
+   mkdir -p src/main/java/<pkg>/infra src/test/java/<pkg>/infra
+   cp <skill>/assets/java/RedactingLogFilter.java src/main/java/<pkg>/infra/
+   cp <skill>/assets/java/RedactingLogFilterTest.java src/test/java/<pkg>/infra/
    # LayerRulesTest is the dependency rule as a test (rule 37): rename its package and @AnalyzeClasses root.
    # Result/Ok/Err are the sealed Result union (rule 16); Email is the value-record
    # exemplar (rule 12) to copy for Money, UserId, and every other domain primitive.
    ```
-4. `src/test/resources/junit-platform.properties` with the two random orderers (rule 36), then `application.properties`: authenticated-by-default policy, OIDC config placeholders, OTel enabled, JSON logging with the redaction filter, datasource for the constrained runtime role.
+4. `src/test/resources/junit-platform.properties` with the two random orderers (rule 36), then `application.properties`: authenticated-by-default policy, OIDC config placeholders, OTel enabled, JSON logging, `quarkus.log.console.filter=redact`, datasource for the constrained runtime role.
 5. Flyway: `src/main/resources/db/migration/V1__init.sql`; dev services or Testcontainers for the integration ring.
 6. Test support: `testsupport` package with the first hand-written fakes (logger recorder, clock); **no Mockito in the pom** (the enforcer's `bannedDependencies` and `check-pom.sh` keep it out).
 7. Hooks, CI and their scripts: copy the whole block in Gates and hooks above, every line of it. The hook runs the discipline wrapper on every commit and CI runs it with `--all`, so none of the three core tripwires is optional (a missing script fails every commit); only calling `check-isolation-tests.sh` (rule 28) is opt-in, where tenants or owners exist. `pmd-ruleset.xml` goes to the repository root, where `verify` reads it. Then `git config core.hooksPath .githooks`; optional local `gitleaks` install (CI installs its own). Verify the pom gate once: `bash scripts/check-pom.sh`.
 8. Walking skeleton: one use-case returning `Ok` through its port, its value record, its JUnit test (propose the test first, rule 24), one resource with its REST Assured test including the 401 case.
 9. Verify green: `./mvnw spotless:check verify`, PIT on the skeleton, hooks reject a junk message and an oversized commit, and a planted domain class that imports a use-case fails `./mvnw test` on `LayerRulesTest` (rule 37); revert the plant.
-10. `.claude/LESSONS.md` header; verify no scaffolded file names a client or a private person (rule 26); stage and propose the first commit (rule 25).
+10. `README.md`: the install steps (`git config core.hooksPath .githooks` included) and a `## Verify` block of entry points such as `./mvnw -q verify`, which CI runs through `check-docs.sh` and fails without a README (`references/governance.md`). `.claude/LESSONS.md` header; verify no scaffolded file names a client or a private person (rule 26); stage and propose the first commit (rule 25).
 
 ## Red flags (Java-specific)
 

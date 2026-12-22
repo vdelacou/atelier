@@ -321,6 +321,14 @@ expect_ok "the conforming suite is green under three seeds of the random orderer
   bash -c 'for s in 1 2 3; do ./mvnw -q test -Djunit.jupiter.execution.order.random.seed=$s >/dev/null 2>&1 || exit 1; done'
 expect_ok "PIT mutation >= 90 on domain+usecases (rule 14 analogue)" ./mvnw -q test-compile org.pitest:pitest-maven:mutationCoverage
 expect_ok "check-pom.sh on the canonical pom (rule 19)" bash scripts/check-pom.sh
+# The gates follow <app.package> (2026-12-22): with the sample's package left in a renamed tree the
+# tiers matched no class, and an untested domain class passed verify.
+sed -i.bak 's|<app.package>com.example.app</app.package>|<app.package>com.acme.billing</app.package>|' pom.xml && rm pom.xml.bak
+expect_red "<app.package> is com.acme.billing" "check-pom.sh blocks an <app.package> the tree does not have" bash scripts/check-pom.sh
+sed -i.bak 's|<app.package>com.acme.billing</app.package>|<app.package>com.example.app</app.package>|' pom.xml && rm pom.xml.bak
+cp "$SKILL/assets/check-docs.sh" scripts/
+printf '# app\n\n## Install\n\n`git config core.hooksPath .githooks`\n\n## Verify\n\n```bash\n./mvnw -q spotless:check\nbash scripts/check-pom.sh\n```\n' > README.md
+expect_ok "the README's Verify block runs (checklist step 10; ci-java.yml fails without a README)" bash scripts/check-docs.sh
 expect_ok "check-no-suppressions.sh --all on the clean tree (rule 15)" bash scripts/check-no-suppressions.sh --all
 expect_ok "commit-msg accepts a Conventional Commit (rule 23)" \
   bash -c 'printf "feat(smoke): walking skeleton\n" > .msg && .githooks/commit-msg .msg'
@@ -1217,11 +1225,14 @@ quarkus_pom() {
 import re, sys
 pom, delta, mode = open(sys.argv[1]).read(), open(sys.argv[2]).read(), sys.argv[3]
 parts = re.split(r'^<!--.*-->\n', delta, flags=re.M)
-prop, dm, ext = (p.rstrip('\n') for p in parts[1:4])
+prop, dm, ext, plug = (p.rstrip('\n') for p in parts[1:5])
 indent = lambda s, n: '\n'.join((' ' * n + l) if l else l for l in s.split('\n'))
 pom = pom.replace('  </properties>\n', indent(prop, 4) + '\n  </properties>\n\n' + indent(dm, 2) + '\n', 1)
 pom = pom.replace('  <dependencies>\n    <dependency>\n      <groupId>org.junit.jupiter</groupId>',
                   '  <dependencies>\n' + indent(ext, 4) + '\n    <dependency>\n      <groupId>org.junit.jupiter</groupId>', 1)
+at = '    </pluginManagement>\n    <plugins>\n'
+assert at in pom
+pom = pom.replace(at, at + indent(plug, 6) + '\n', 1)
 if mode == 'full':
     pom = pom.replace('                <requireUpperBoundDeps />\n', '', 1)
     pom = pom.replace('      <artifactId>junit-jupiter</artifactId>\n      <version>${junit.version}</version>\n',
@@ -1243,6 +1254,39 @@ expect_ok "a @ConfigProperty bean fails -Werror under a plain -Xlint:all (the pr
 rm pom.plain-xlint.xml
 expect_ok "the Quarkus delta resolves, compiles under -Werror, and passes LayerRulesTest and the tests" \
   mvn -B -q test
+# The delta shipped no quarkus-maven-plugin until 2026-12-22, so `package` wrote a plain jar; and the
+# redaction filter was prescribed and never shipped. Package an application, start it, read its log.
+mkdir -p src/main/resources src/main/java/com/example/app/composition src/test/java/com/example/app/infra
+cp "$SKILL/assets/java/RedactingLogFilter.java" src/main/java/com/example/app/infra/
+cp "$SKILL/assets/java/RedactingLogFilterTest.java" src/test/java/com/example/app/infra/
+cat > src/main/java/com/example/app/composition/Main.java <<'EOF'
+package com.example.app.composition;
+
+import io.quarkus.runtime.QuarkusApplication;
+import io.quarkus.runtime.annotations.QuarkusMain;
+import org.jboss.logging.Logger;
+import org.jboss.logging.MDC;
+
+@QuarkusMain
+public class Main implements QuarkusApplication {
+  private static final Logger LOG = Logger.getLogger(Main.class);
+
+  @Override
+  public int run(String... args) {
+    MDC.put("userEmail", "ada@example.test");
+    LOG.infof("signup password=%s plan=%s", "hunter2", "pro");
+    return 0;
+  }
+}
+EOF
+printf 'quarkus.http.port=0\nquarkus.log.console.filter=redact\nquarkus.log.console.format=%%p %%X %%m%%n\n' > src/main/resources/application.properties
+expect_ok "the shipped RedactingLogFilter compiles under -Werror, is formatted and passes its test" mvn -B -q spotless:check package
+expect_ok "the delta packages quarkus-run.jar" test -f target/quarkus-app/quarkus-run.jar
+java -jar target/quarkus-app/quarkus-run.jar > app.log 2>&1 || true
+if grep -q 'signup password=\[REDACTED\] plan=pro' app.log && ! grep -q 'ada@example.test\|hunter2' app.log; then
+  pass "the packaged application masks a personal field in its context and its message (rule 27)"
+else cat app.log; fail "the packaged application logged a personal field, or did not start"; fi
+rm -r src/main/java/com/example/app/composition src/main/resources app.log
 # On the real classpath the domain ban covers MicroProfile, SmallRye and Vert.x too: a
 # domain type returning Mutiny's Uni passed LayerRulesTest until 2026-09-27.
 cat > src/main/java/com/example/app/domain/Later.java <<'EOF'
