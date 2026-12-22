@@ -619,3 +619,17 @@ Cascade if accepted: index line for pillar 4, pillar prose bullet, count 119 to 
 **Ruling.** ACCEPTED as drafted by the canon owner, same day; the cascade above is applied in the same change.
 
 ---
+
+## 13.5 narrowed: clients and private people, not every name (proposed 2026-12-22, status: ACCEPTED 2026-12-22)
+
+**Current canon.** 13.5's Do keeps artifacts "identity-clean (a person's name, employer, or client appears in commit metadata where attribution is deliberate, never in file contents)".
+
+**Defect (a ban wider than its harm).** The harm is exposing someone who did not choose it: a client, or a private person. The clause also bans the author's own name and company, which open source puts in a LICENSE, a README credit and a package manifest on purpose. In the atelier profile that ban grew a 151-line gate with three modes, a visibility file and a secret, and it still could not know a client's name unless someone listed it.
+
+**Proposed revision.** The clause becomes "artifacts expose nobody (no client's name and no private person's details in a file unless the user asked for it; the author's own name and company are theirs to use)". The Don't, the example line and the pillar prose follow. The two other clauses, confirmation-gated tests and human landing, stand.
+
+Cascade: atelier rule 26 restated and its gate removed; matrix row 13.5 stays COVERED on SKILL.md alone; reverse matrix row 26 retitled; both prose pins re-pinned. No count change, no id change.
+
+**Ruling.** ACCEPTED by the canon owner, 2026-12-22, who asked for rule 26 to be simplified and approved the narrowed rule; applied in the same change.
+
+---

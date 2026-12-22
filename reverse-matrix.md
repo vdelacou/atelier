@@ -52,7 +52,7 @@ re-audit when the hard-rule list changes.
 | 23 | Conventional Commits, hook-enforced | CANON-ROW | 1.3 | Added to canon 2026-08-30; the hook plus CI re-check is its gate |
 | 24 | Never touch a test without explicit confirmation | CANON-ROW | 13.5 | Was NO-COUNTERPART at audit time; 13.5 accepted 2026-08-30 from this audit's finding |
 | 25 | Never commit or push unconfirmed | CANON-ROW | 13.5, 13.2 | Was NO-COUNTERPART at audit time; 13.5 accepted 2026-08-30 |
-| 26 | Identity in commit metadata, never file contents | CANON-ROW | 13.5 | Was NO-COUNTERPART at audit time; 13.5 accepted 2026-08-30 |
+| 26 | Don't expose clients or private people in files | CANON-ROW | 13.5 | Was NO-COUNTERPART at audit time; 13.5 accepted 2026-08-30 |
 | 27 | No personal data in logs, URLs, query strings | CANON-ROW | 6.3 | |
 | 28 | Tenant isolation token-derived, fail-closed, proven | STRICTER-THAN | 7.1, 7.3, 7.5 | Per-endpoint 404 plus forged-header test and a tripwire script (forward matrix STRICTER row) |
 | 29 | Deadline on every outbound call; retries constrained | CANON-ROW | 10.13 | |
