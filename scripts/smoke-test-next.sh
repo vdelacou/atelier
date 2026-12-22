@@ -35,7 +35,8 @@ FAILURES=0
 # Cleanup never decides the verdict: the checks do. A background `git gc --auto`
 # (disabled below) or any late writer made rm report "Directory not empty", and
 # with no explicit exit the trap's status became the script's.
-cleanup() { rm -rf "$FX" 2>/dev/null || true; }
+WS=""
+cleanup() { rm -rf "$FX" "$WS" 2>/dev/null || true; }
 trap cleanup EXIT
 
 pass() { echo "  ok:   $1"; }
@@ -224,7 +225,7 @@ cp "$REPO_ROOT/skills/atelier/assets/ci-next.yml" .github/workflows/ci.yml
 expect_ok "ci-next.yml re-checks the commit messages with commitlint over the range" bash -c 'grep -q "check-commit-messages.sh" .github/workflows/ci.yml && grep -q "commitlint --edit" .github/workflows/ci.yml'
 expect_ok "ci-next.yml runs the commit-size range gate and gate 2" bash -c 'grep -q "check-commit-range.sh" .github/workflows/ci.yml && grep -q "check-package-json.sh" .github/workflows/ci.yml'
 expect_ok "ci-next.yml installs on a frozen lockfile and runs test, lint, typecheck, build for every workspace" bash -c 'grep -q "bun install --frozen-lockfile" .github/workflows/ci.yml && grep -q "filter .\*. test" .github/workflows/ci.yml && grep -q "filter .\*. build" .github/workflows/ci.yml'
-expect_ok "ci-next.yml enforces the bundle budget on each export" grep -q "check-bundle-size.sh" .github/workflows/ci.yml
+expect_ok "ci-next.yml enforces the bundle budget on each package" grep -q "check-bundle-size.sh" .github/workflows/ci.yml
 # The commit-message step: its inline range fell back to HEAD~1, which a root commit lacks, so the
 # first push of every new repository failed CI (the 2026-12-13 report); it now hands commitlint to
 # check-commit-messages.sh, the Bun variant's range path. Run the step's own text on a push with a
@@ -263,19 +264,20 @@ expect_ok "ci-next.yml lints every commit the push added, through check-commit-m
 expect_err "ci-next.yml fails a pushed commit with no Conventional type" commit_step_on_push .github/workflows/ci.yml "ok bad" first
 # The bundle step skipped a missing export and passed with nothing checked, so a root package or
 # a build that wrote no out/ went unbudgeted (O1 of the 2026-12-13 report). Run the step's own
-# text with a stub check-bundle-size.sh: red with no packages/*/out, green with one.
-bundle_step_with() { # $1 workflow, $2 = 1 to create packages/app/out
+# text with a stub check-bundle-size.sh: red with nothing built, green on the client chunks, which a
+# server build writes too (2026-12-22: the step read packages/*/out, so a server package failed).
+bundle_step_with() { # $1 workflow, $2 = the folder the build wrote under packages/app, if any
   local d step rc=0
   d=$(mktemp -d "${TMPDIR:-/tmp}/atelier-bundle-step.XXXXXX")
-  step=$(awk '/- name: bundle budget per exported package/{f=1; next} f && /- name:/{exit} f && !/run: \|/' "$1" | sed 's/^          //')
+  step=$(awk '/- name: bundle budget per package/{f=1; next} f && /- name:/{exit} f && !/run: \|/' "$1" | sed 's/^          //')
   mkdir -p "$d/scripts" "$d/packages/app"
   printf '#!/usr/bin/env bash\nexit 0\n' > "$d/scripts/check-bundle-size.sh"
-  [ "$2" = 1 ] && mkdir -p "$d/packages/app/out"
+  [ -n "$2" ] && mkdir -p "$d/packages/app/$2"
   (cd "$d" && bash -e -c "$step" </dev/null) || rc=$?
   rm -rf "$d"; return "$rc"
 }
-expect_err "ci-next.yml fails the bundle budget when no export was checked" bundle_step_with .github/workflows/ci.yml 0
-expect_ok "ci-next.yml passes the bundle budget on an exported package" bundle_step_with .github/workflows/ci.yml 1
+expect_err "ci-next.yml fails the bundle budget when nothing was checked" bundle_step_with .github/workflows/ci.yml ""
+expect_ok "ci-next.yml passes the bundle budget on a package with client chunks" bundle_step_with .github/workflows/ci.yml .next/static/chunks
 
 cat > app/globals.css <<'EOF'
 @import 'tailwindcss';
@@ -649,6 +651,21 @@ hook_hits=$(bunx eslint src/components/atoms/member-hooks.tsx 2>&1 | grep -c 'No
 [ "${hook_hits:-0}" -ge 2 ] && pass "rule 21 catches React.useState and use() (${hook_hits} findings)" \
   || { echo "expected >=2 hook findings, got ${hook_hits:-0}"; fail "rule 21 member-form and use() hooks"; }
 rm src/components/atoms/member-hooks.tsx
+# Fetching, the environment and translation (2026-12-22): rule 21 named all three and linted none.
+ban_red "rule 21 rejects a fetch in a component" src/components/atoms/fetching.tsx "No fetching inside" <<'EOF'
+export const refresh = (): Promise<Response> => fetch('/api/plans');
+EOF
+ban_red "rule 21 rejects window.fetch in a component" src/components/atoms/window-fetching.tsx "No fetching inside" <<'EOF'
+export const refresh = (): Promise<Response> => window.fetch('/api/plans');
+EOF
+ban_red "rule 21 rejects process.env in a component" src/components/atoms/env-reader.tsx "No environment reads" <<'EOF'
+export const mode = (): string | undefined => process.env.NODE_ENV;
+EOF
+ban_red "rule 21 rejects an i18n library in a component, atoms zone included" src/components/atoms/translated.tsx "No translation lookup" <<'EOF'
+import { createTranslator } from 'next-intl';
+
+export const translate = createTranslator;
+EOF
 
 echo "== negative path: rule 22, a class/style attribute outside the design system is rejected =="
 cat > app/_bad.tsx <<'EOF'
@@ -680,6 +697,129 @@ a11y_hits=$(bunx eslint src/components/atoms/inaccessible.tsx 2>&1 | grep -c 'js
 [ "${a11y_hits:-0}" -ge 2 ] && pass "rule 17.6 caught (${a11y_hits} jsx-a11y findings: clickable div, missing alt)" \
   || { echo "expected >=2 'jsx-a11y/' findings, got ${a11y_hits:-0}"; fail "rule 17.6 a11y enforcement"; }
 rm src/components/atoms/inaccessible.tsx
+
+echo "== the documented workspace: the root package.json, a static package and a server package =="
+# Every check above runs on a flat fixture; a real repository holds packages/<app> (2026-12-22). The
+# root manifest is the reference's own, and the packages reuse the flat fixture's extracted configs.
+WS="$(mktemp -d "${TMPDIR:-/tmp}/atelier-next-ws.XXXXXX")"
+mkdir -p "$WS/packages/01-site" "$WS/packages/02-api" "$WS/scripts"
+for pkg in 01-site 02-api; do
+  cp -R app src tsconfig.json eslint.config.mjs postcss.config.mjs next.config.ts package.json "$WS/packages/$pkg/"
+done
+cp .gitignore .gitattributes "$WS/"
+for gate in check-package-json check-disciplines check-pii-channels check-io-deadlines check-data-lifecycle check-docs check-bundle-size; do
+  cp "$REPO_ROOT/skills/atelier/assets/$gate.sh" "$WS/scripts/"
+done
+mkdir -p "$WS/packages/01-site/src/lib/utils"
+extract_fence "$DOC" '## Root `package.json`' > "$WS/package.json"
+extract_fence "$DOC" '## `commitlint.config.mjs`' > "$WS/commitlint.config.mjs"
+extract_fence "$DOC" '## Winston logger' > "$WS/packages/01-site/src/lib/utils/logger.ts"
+python3 - "$WS" <<'PYEOF2'
+import json, pathlib, sys
+ws = pathlib.Path(sys.argv[1]) / 'packages'
+site = json.loads((ws / '01-site/package.json').read_text())
+site['name'] = 'site'
+site['dependencies']['winston'] = '^3.19.0'
+(ws / '01-site/package.json').write_bytes((json.dumps(site, indent=2) + '\n').encode())  # bytes: text mode writes CRLF on Windows
+# the server deltas (nextjs-monorepo.md, Deltas to the skeleton)
+api = json.loads((ws / '02-api/package.json').read_text())
+api['name'] = 'api'
+api['scripts']['build'] = 'bun next build'
+del api['devDependencies']['rimraf']
+(ws / '02-api/package.json').write_bytes((json.dumps(api, indent=2) + '\n').encode())
+config = (ws / '02-api/next.config.ts').read_text()
+for gone in ("  output: 'export',\n", "  images: {\n    unoptimized: true, // required for static export\n  },\n"):
+    assert gone in config, gone
+    config = config.replace(gone, '')
+(ws / '02-api/next.config.ts').write_bytes(config.encode())
+PYEOF2
+cd "$WS"
+cat > packages/01-site/src/lib/utils/logger.test.ts <<'EOF'
+import { expect, test } from 'bun:test';
+import { Writable } from 'node:stream';
+import winston from 'winston';
+import logger from './logger.ts';
+
+test('a personal field never reaches a transport, at any depth', async () => {
+  const lines: string[] = [];
+  const sink = new Writable({
+    write: (chunk, _encoding, done) => {
+      lines.push(String(chunk));
+      done();
+    },
+  });
+  logger.add(new winston.transports.Stream({ stream: sink, format: winston.format.json() }));
+  logger.info('signup', { userEmail: 'ada@example.test', body: { password: 'hunter2', plan: 'pro' } });
+  await Bun.sleep(10);
+  const written = lines.join('');
+  expect(written).toContain('"plan":"pro"');
+  expect(written).not.toContain('ada@example.test');
+  expect(written).not.toContain('hunter2');
+});
+EOF
+mkdir -p packages/02-api/src/domain "packages/02-api/app/api/plans/[id]"
+cat > packages/02-api/src/domain/plan-id.ts <<'EOF'
+export type PlanId = string & { readonly __brand: 'PlanId' };
+export type ParsedPlanId = { readonly ok: true; readonly value: PlanId } | { readonly ok: false; readonly error: string };
+
+export const parsePlanId = (raw: string): ParsedPlanId => {
+  if (!/^plan-\d+$/.test(raw)) return { ok: false, error: 'a plan id reads plan-<number>' };
+  return { ok: true, value: raw as PlanId };
+};
+EOF
+cat > "packages/02-api/app/api/plans/[id]/route.ts" <<'EOF'
+import type { NextRequest } from 'next/server';
+import { parsePlanId } from '@/src/domain/plan-id.ts';
+
+export const dynamic = 'force-dynamic';
+
+export const GET = async (_req: NextRequest, { params }: { params: Promise<{ id: string }> }): Promise<Response> => {
+  const { id } = await params;
+  const parsed = parsePlanId(id);
+  if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
+  return Response.json({ id: parsed.value });
+};
+EOF
+printf '# ws\n\n## Verify\n\n```bash\nbun run --filter site typecheck\n```\n' > README.md
+git init -q && git config user.name 'atelier-smoke' && git config user.email 'atelier@example.invalid' && git config gc.auto 0
+expect_ok "workspace: bun install" bun install
+expect_ok "workspace: bun run prepare installs the documented hooks" bash -c 'bun run prepare && test -f .git/hooks/pre-commit && test -f .git/hooks/commit-msg'
+expect_ok "workspace: every package tests, the logger's redaction included (rule 27)" bun run --filter '*' test
+expect_ok "workspace: every package lints" bun run --filter '*' lint
+expect_ok "workspace: every package typechecks" bun run --filter '*' typecheck
+expect_ok "workspace: the static export and the server app build" env NODE_ENV=production bun run --filter '*' build
+expect_ok "workspace: the server package builds its route and exports nothing" bash -c 'test -d packages/02-api/.next/server/app/api/plans && test ! -d packages/02-api/out'
+ws_bundle_step() { # the CI step's own text over the real builds, $1 the budget
+  local step
+  step=$(awk '/- name: bundle budget per package/{f=1; next} f && /- name:/{exit} f && !/run: \|/' "$REPO_ROOT/skills/atelier/assets/ci-next.yml" | sed 's/^          //')
+  BUDGET_KB="$1" bash -e -c "$step" >"$LOG.bundle" 2>&1
+}
+if ws_bundle_step 2000 && [ "$(grep -c 'within budget' "$LOG.bundle")" -eq 2 ]; then pass "workspace: the CI bundle step budgets both packages"
+else cat "$LOG.bundle"; fail "workspace: the CI bundle step did not budget both packages"; fi
+if ws_bundle_step 0; then cat "$LOG.bundle"; fail "workspace: the CI bundle step passed a budget of 0"
+elif grep -q 'OVER BUDGET' "$LOG.bundle"; then pass "workspace: the CI bundle step fails over budget"
+else cat "$LOG.bundle"; fail "workspace: the CI bundle step failed, but not on the budget"; fi
+expect_ok "workspace: docs-check runs bun run --filter <package> <script>" bash scripts/check-docs.sh
+docs_red() { # $1 desc, $2 the Verify line, $3 the reason it must give
+  printf '# ws\n\n## Verify\n\n```bash\n%s\n```\n' "$2" > bad.md
+  if bash scripts/check-docs.sh bad.md >"$LOG" 2>&1; then cat "$LOG"; fail "$1 (expected non-zero exit)"
+  elif grep -q "$3" "$LOG"; then pass "$1"
+  else cat "$LOG"; fail "$1 (failed, but not on its own reason)"; fi
+  rm bad.md
+}
+docs_red "workspace: docs-check refuses a script the package lacks" "bun run --filter site deploy" "no workspace package 'site' defines a script 'deploy'"
+docs_red "workspace: docs-check refuses a package that does not exist" "bun run --filter ghost test" "no workspace package 'ghost' defines a script 'test'"
+git add -A
+expect_ok "workspace: a clean commit lands through the hooks" git commit -q -m "feat: a site and an api"
+if git commit -q --allow-empty -m "no type here" >"$LOG" 2>&1; then cat "$LOG"; fail "workspace: commit-msg accepted a header with no type"
+elif grep -q 'type-empty' "$LOG"; then pass "workspace: commit-msg rejects a header with no type"
+else cat "$LOG"; fail "workspace: the commit failed, but not on its header"; fi
+# The hook named one package until 2026-12-22, so a second one's red test was committed.
+printf "import { expect, test } from 'bun:test';\n\ntest('the second package is red', () => {\n  expect(1).toBe(2);\n});\n" > packages/02-api/src/lib/red.test.ts && git add -A
+if git commit -q -m "feat: a red test in the second package" >"$LOG" 2>&1; then cat "$LOG"; fail "workspace: the hook committed a red test in the second package"
+elif grep -q 'the second package is red' "$LOG"; then pass "workspace: the hook tests every package, not one"
+else cat "$LOG"; fail "workspace: the hook failed, but not on the red test"; fi
+cd "$FX"
 
 echo
 if [ "$FAILURES" -gt 0 ]; then

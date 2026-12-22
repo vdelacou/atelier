@@ -7,7 +7,7 @@
 # commit messages (commitlint, config-conventional) over the pushed range, gate 2 over
 # every manifest, the secret scan over the full history, the discipline
 # tripwires over the whole tree, then test, lint, typecheck and build for every workspace
-# on a frozen lockfile, the README's Verify block, and the bundle budget on each export.
+# on a frozen lockfile, the README's Verify block, and the bundle budget on each package.
 # No coverage or mutation step: the Next variant has neither gate (SKILL.md, What applies
 # where); its test-driven surface is src/lib and src/config.
 #
@@ -31,7 +31,7 @@ jobs:
       # already equals origin/main, so without this they would check an empty range and
       # pass vacuously. Empty on a pull request (the base ref wins).
       GITHUB_EVENT_BEFORE: ${{ github.event.before }}
-      # The gzipped ceiling per exported package, in KB (canon 17.7); a bump is a reviewed change.
+      # The gzipped ceiling per package, in KB (canon 17.7); a bump is a reviewed change.
       BUDGET_KB: 250
     steps:
       - uses: actions/checkout@v7
@@ -68,17 +68,18 @@ jobs:
         run: bun run --filter '*' lint
       - name: typecheck
         run: bun run --filter '*' typecheck
-      - name: build (static export)
+      - name: build
         run: bun run --filter '*' build
       - name: README Verify block runs (canon 12.1, references/governance.md)
         run: bash scripts/check-docs.sh
-      - name: bundle budget per exported package (canon 17.7)
+      - name: bundle budget per package (canon 17.7)
         run: |
-          # a budget that checked nothing is a silent gate: no export folder fails the step
+          # The client chunks, which a static export and a server build both write; until 2026-12-22 this
+          # read packages/*/out, so every server package failed. Nothing checked fails the step.
           checked=0
-          for out in packages/*/out; do
-            [ -d "$out" ] || continue
-            bash scripts/check-bundle-size.sh "$out"
+          for chunks in packages/*/.next/static/chunks; do
+            [ -d "$chunks" ] || continue
+            bash scripts/check-bundle-size.sh "$chunks"
             checked=$((checked + 1))
           done
-          [ "$checked" -gt 0 ] || { echo "bundle budget: no packages/*/out after the build, so nothing was checked (the layout is packages/<app>, references/nextjs-monorepo.md)" >&2; exit 1; }
+          [ "$checked" -gt 0 ] || { echo "bundle budget: no packages/*/.next/static/chunks after the build, so nothing was checked (the layout is packages/<app>, references/nextjs-monorepo.md)" >&2; exit 1; }
