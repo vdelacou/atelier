@@ -38,7 +38,7 @@
     "skills/atelier/assets/check-package-json.sh:154": "instead of hand-editing: Bun pins to ^X.Y.Z automatically.",
     "skills/atelier/assets/check-package-json.sh:44": "lockfiles=$( { git ls-files --cached --others --exclude-standard 2>/dev/",
     "skills/atelier/assets/check-package-json.sh:76": "if (seg ~ /^(node|npm|npx|pnpm|yarn|vite)([[:space:]]|$)/) return 1",
-    "skills/atelier/assets/check-pom.sh:71": "echo \"  \u2573 $pom declares a mock library; hand-written fakes implement the",
+    "skills/atelier/assets/check-pom.sh:203": "echo \"  \u2573 $pom declares a mock library; hand-written fakes implement the",
     "skills/atelier/assets/ci.yml:62": "run: bun test --randomize",
     "skills/atelier/assets/java/LayerRulesTest.java:26": "@AnalyzeClasses(packages = \"com.example.app\", importOptions = ImportOpti",
     "skills/atelier/assets/java/pmd-ruleset.xml:72": "<rule name=\"NoSuppressWarnings\" language=\"java\" since=\"7.0\"",

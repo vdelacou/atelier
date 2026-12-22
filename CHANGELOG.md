@@ -71,6 +71,8 @@ whole, not any single skill.
   `check-no-suppressions.sh` rejects `@TestMethodOrder`, `@TestClassOrder` and `@Order` in test sources, one
   of which switched rule 36's random order off for its class.
 - Java: `check-pom.sh` passes a mock library inside `<exclusions>` and rejects a SNAPSHOT build extension.
+  It reads the pom as XML and needs `python3`, so a comment, a line break or a one-line dependency hides
+  nothing.
 - The references no longer call CI "the required merge check": the default ruleset requires none. `land.yml`
   merges only on green, and after a direct push to `main` CI is the alarm.
 - Examples that broke the rules they teach. The eval runner in `ai.md` is called and fails closed on a bad
