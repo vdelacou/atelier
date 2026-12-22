@@ -861,8 +861,13 @@ public final class SqlUserStore implements UserStore {
 }
 EOF
 expect_ok "LayerRulesTest passes an adapter implementing its port (rule 37)" ./mvnw -q test -Dtest=LayerRulesTest
-rm -r src/main/java/com/example/app/infra
-for opener in java.io.PrintWriter java.util.Formatter java.util.zip.ZipFile; do
+# Ports grouped by feature were read as use-cases until 2026-12-22.
+mkdir -p src/main/java/com/example/app/usecases/orders/ports
+printf 'package com.example.app.usecases.orders.ports;\n\npublic interface OrderStore {\n  void save(String id);\n}\n' > src/main/java/com/example/app/usecases/orders/ports/OrderStore.java
+printf 'package com.example.app.infra;\n\nimport com.example.app.usecases.orders.ports.OrderStore;\n\npublic final class SqlOrders implements OrderStore {\n  @Override\n  public void save(String id) {}\n}\n' > src/main/java/com/example/app/infra/SqlOrders.java
+expect_ok "LayerRulesTest passes an adapter implementing a port grouped by feature (rule 37)" ./mvnw -q test -Dtest=LayerRulesTest
+rm -r src/main/java/com/example/app/infra src/main/java/com/example/app/usecases/orders
+for opener in java.io.FileReader java.io.PrintWriter java.util.Formatter java.util.zip.ZipFile; do
   arch_red noFileOpenersInTheCore "LayerRulesTest rejects a domain class opening a file through $opener (rule 20)" domain/Opener.java <<EOF
 package com.example.app.domain;
 
@@ -875,21 +880,64 @@ public final class Opener {
 }
 EOF
 done
+arch_red domainKnowsOnlyTheJdk "LayerRulesTest rejects a javax package outside java.base in the domain (rule 37)" domain/Lookup.java <<'EOF'
+package com.example.app.domain;
+
+public final class Lookup {
+  private Lookup() {}
+
+  public static Object find(String name) throws javax.naming.NamingException {
+    return javax.naming.InitialContext.doLookup(name);
+  }
+}
+EOF
 cat > src/main/java/com/example/app/domain/Plain.java <<'EOF'
 package com.example.app.domain;
 
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.DataInputStream;
+import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.ObjectInputStream;
+import java.io.OutputStream;
+import java.io.OutputStreamWriter;
 import java.io.StringWriter;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.time.Instant;
 import java.util.List;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import javax.security.auth.x500.X500Principal;
 
 public record Plain(BigDecimal amount, Instant at, int[] raw) {
   public static String join(List<String> xs, InputStream in) throws IOException {
     var w = new StringWriter();
     w.append(String.format("%d", in.read())).append(String.join(",", xs));
     return w.toString();
+  }
+
+  public static void copy(InputStream in, OutputStream out) throws IOException {
+    var w = new BufferedWriter(new OutputStreamWriter(out, StandardCharsets.UTF_8));
+    w.append(new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8)).readLine());
+    w.flush();
+  }
+
+  public static int version(DataInputStream in, ObjectInputStream more) throws IOException {
+    if (in.available() + more.available() == 0) {
+      throw new EOFException();
+    }
+    return in.readInt();
+  }
+
+  public static byte[] sign(byte[] key, X500Principal who) throws GeneralSecurityException {
+    var mac = Mac.getInstance("HmacSHA256");
+    mac.init(new SecretKeySpec(key, "HmacSHA256"));
+    return mac.doFinal(who.getEncoded());
   }
 }
 EOF

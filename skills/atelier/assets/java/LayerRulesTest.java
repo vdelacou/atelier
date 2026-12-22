@@ -70,9 +70,10 @@ final class LayerRulesTest {
           .should()
           .dependOnClassesThat(
               resideInAPackage("..usecases..")
-                  .and(DescribedPredicate.not(resideInAPackage("..usecases.ports.."))))
+                  .and(DescribedPredicate.not(resideInAPackage("..usecases..ports.."))))
           .allowEmptyShould(true);
 
+  /** javax by name, the packages of java.base: javax.persistence or javax.inject is a framework. */
   @ArchTest
   static final ArchRule domainKnowsOnlyTheJdk =
       classes()
@@ -80,7 +81,13 @@ final class LayerRulesTest {
           .resideInAPackage("..domain..")
           .should()
           .onlyDependOnClassesThat()
-          .resideInAnyPackage("..domain..", "java..")
+          .resideInAnyPackage(
+              "..domain..",
+              "java..",
+              "javax.crypto..",
+              "javax.net..",
+              "javax.security.auth..",
+              "javax.security.cert..")
           .allowEmptyShould(true);
 
   @ArchTest
@@ -111,8 +118,8 @@ final class LayerRulesTest {
           .allowEmptyShould(true);
 
   /**
-   * An allowlist, since a java.io class that opens a file by name is easy to miss: PrintWriter and
-   * PrintStream take a file name, as do the four JDK classes outside java.io named below.
+   * The JDK classes that open a file by name. PrintWriter and PrintStream take a file name, as do
+   * the four outside java.io; the wrappers and exceptions of java.io open nothing and pass.
    */
   @ArchTest
   static final ArchRule noFileOpenersInTheCore =
@@ -121,16 +128,10 @@ final class LayerRulesTest {
           .resideInAnyPackage("..domain..", "..usecases..")
           .should()
           .dependOnClassesThat(
-              resideInAPackage("java.io")
-                  .and(
-                      DescribedPredicate.not(
-                          nameMatching(
-                              "java\\.io\\.(Serializable|Closeable|IOException|UncheckedIOException"
-                                  + "|InputStream|OutputStream|ByteArray(In|Out)putStream"
-                                  + "|Reader|Writer|StringReader|StringWriter|BufferedReader)")))
-                  .or(
-                      nameMatching(
-                          "java\\.util\\.(Formatter|zip\\.ZipFile|jar\\.JarFile"
-                              + "|logging\\.FileHandler)")))
+              nameMatching(
+                  "java\\.io\\.(File|File(In|Out)putStream|FileReader|FileWriter|RandomAccessFile"
+                      + "|PrintWriter|PrintStream)"
+                      + "|java\\.util\\.(Formatter|zip\\.ZipFile|jar\\.JarFile"
+                      + "|logging\\.FileHandler)"))
           .allowEmptyShould(true);
 }
