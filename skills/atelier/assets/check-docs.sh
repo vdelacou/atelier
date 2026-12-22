@@ -8,6 +8,7 @@
 # runs each line, but only a line that names one of the repo's own entry points:
 #
 #   bun run <script> [args]           a script package.json defines
+#   bun run --filter <pkg> <script>   a script that workspace package defines
 #   bun test [args]                   the repo's test suite
 #   bash scripts/<file> [args]        a file that exists under scripts/
 #   ./scripts/<file> [args]           the same, executed directly
@@ -92,6 +93,34 @@ package_scripts() {
   fi
 }
 
+# The script names the workspace package $1 defines, one per line. The root manifest's workspaces
+# globs say where the packages are, as they do for `bun run --filter`.
+workspace_scripts() {
+  [ -f package.json ] || return 0
+  if command -v bun >/dev/null 2>&1; then
+    PKG="$1" bun -e '
+      const w = (await Bun.file("package.json").json()).workspaces ?? [];
+      for (const g of Array.isArray(w) ? w : (w.packages ?? []))
+        for await (const f of new Bun.Glob(`${g}/package.json`).scan(".")) {
+          const p = await Bun.file(f).json();
+          if (p.name === process.env.PKG) for (const k of Object.keys(p.scripts ?? {})) console.log(k);
+        }'
+  elif command -v python3 >/dev/null 2>&1; then
+    PKG="$1" python3 -c '
+import glob, json, os
+w = json.load(open("package.json")).get("workspaces", [])
+for g in w if isinstance(w, list) else w.get("packages", []):
+    for f in glob.glob(g + "/package.json"):
+        p = json.load(open(f))
+        if p.get("name") == os.environ["PKG"]:
+            for k in p.get("scripts", {}):
+                print(k)'
+  else
+    echo "docs-check: reading a workspace manifest needs bun or python3" >&2
+    return 1
+  fi
+}
+
 # A path under scripts/ that names an existing file and never climbs out.
 repo_script() {
   case "$1" in
@@ -120,6 +149,14 @@ entry_point() {
       case "${w[1]:-}" in
         test) return 0 ;;
         run)
+          # A workspace's own form. Until 2026-12-22 `--filter` was read as the script's name.
+          if [ "${w[2]:-}" = --filter ]; then
+            local found
+            found=$(workspace_scripts "${w[3]:-}") || { reason="the workspace manifests could not be read"; return 1; }
+            if [ -n "${w[4]:-}" ] && printf '%s\n' "$found" | grep -xF -- "${w[4]}" >/dev/null; then return 0; fi
+            reason="no workspace package '${w[3]:-}' defines a script '${w[4]:-}'"
+            return 1
+          fi
           if [ "$scripts_loaded" -eq 0 ]; then
             scripts_list=$(package_scripts) || { reason="package.json scripts could not be read"; return 1; }
             scripts_loaded=1
