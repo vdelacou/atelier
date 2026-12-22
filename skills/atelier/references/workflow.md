@@ -381,7 +381,7 @@ The `git config core.hooksPath .githooks` is the one step that is easy to forget
 
 ### Commit size limits (gate 1)
 
-`scripts/check-commit-size.sh` enforces the rule "≤10 files **AND** ≤300 lines (insertions + deletions)", i.e. it blocks any commit that exceeds *either* threshold. The limits are conservative because they force the discipline; loosening them undermines the rule. A file that git detects as a pure rename (`R100` with `-M`) counts for 0 files and 0 lines, so a mass move passes without a bypass. A rename with an edit (`R0xx`) counts as 1 file with its lines. `check-commit-range.sh`, the CI mirror, counts the same way.
+`scripts/check-commit-size.sh` enforces the rule "≤10 files **AND** ≤300 lines (insertions + deletions)", i.e. it blocks any commit that exceeds *either* threshold. The limits are conservative because they force the discipline; loosening them undermines the rule. A file that git detects as a pure rename (`R100` with `-M`) counts for 0 files and 0 lines, so a mass move passes without a bypass. A rename with an edit (`R0xx`) counts as 1 file with its lines, a deletion as 1 file, and a `bun.lock` as 1 file and 0 lines (nobody reviews it line by line). `check-commit-range.sh`, the CI mirror, counts the same way.
 
 Why:
 - Small commits are easier to review, revert, and bisect.

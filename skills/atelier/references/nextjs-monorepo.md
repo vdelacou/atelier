@@ -909,7 +909,7 @@ This module-level singleton is the **sanctioned rule-4 exception** for this vari
 ## Bootstrap checklist (new package in the monorepo)
 
 1. From repo root: `mkdir -p packages/<NN>-<name> && cd packages/<NN>-<name>`.
-2. `bun init -y`, then replace `package.json` with the skeleton above (rename `name`).
+2. `bun init -y`, `rm -f index.ts CLAUDE.md` (generated files this standard contradicts), then replace `package.json` with the skeleton above (rename `name`).
 3. Create `tsconfig.json`, `eslint.config.mjs`, `postcss.config.mjs`, and `next.config.ts` with the blocks above.
 4. Create `.vscode/settings.json` and `.vscode/extensions.json` at the repo root if not present.
 5. From repo root: copy `assets/gitattributes` to `.gitattributes` (LF on every machine), then the CI workflows and their scripts as the CI section above shows (`assets/ci-next.yml` to `.github/workflows/ci.yml`, `assets/audit.yml` to `.github/workflows/audit.yml`; `check-skill-pin.sh`, `check-commit-range.sh`, `check-commit-messages.sh`, `check-package-json.sh`, `check-docs.sh`, `check-disciplines.sh` with `check-pii-channels.sh`, `check-io-deadlines.sh` and `check-data-lifecycle.sh`, `check-bundle-size.sh` to `scripts/`, `chmod +x`; gate 2 is what the hook calls first), then `bun install`, then `bun run prepare` to install git hooks.
