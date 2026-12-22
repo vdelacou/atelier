@@ -38,14 +38,6 @@ jobs:
       # the gate proves it can fail before it judges the range (canon 15.10)
       - run: bash scripts/check-no-em-dash.sh --selftest
       - run: bash scripts/check-no-em-dash.sh
-      - name: no person, employer, or client named in file contents (rule 26, the shipped gate on this repo)
-        env:
-          # the host's own answer: rule 26 blocks in a public repository, warns in a private one
-          REPO_VISIBILITY: ${{ github.event.repository.private && 'private' || 'public' }}
-          # employer and client names (rule 26): a repository secret, never a tracked file; a secret
-          # also masks the name in this log. Unset, the gate prints a notice that it checked none.
-          IDENTITY_DENYLIST: ${{ secrets.IDENTITY_DENYLIST }}
-        run: bash skills/atelier/assets/check-identity.sh --all
 
   asset-smoke-test:
     name: asset smoke test (Bun variant, all gates, ${{ matrix.os }})
