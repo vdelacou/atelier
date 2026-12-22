@@ -744,15 +744,14 @@ expect_ok "check-commit-messages.sh fails a fixup! commit in the pushed range" c
 
 echo "== discipline tripwires (rules 27-30, staged-diff guards) =="
 cp "$SKILL/assets/check-pii-channels.sh" "$SKILL/assets/check-io-deadlines.sh" \
-   "$SKILL/assets/check-data-lifecycle.sh" "$SKILL/assets/check-isolation-tests.sh" "$SKILL/assets/check-disciplines.sh" \
-   "$SKILL/assets/check-identity.sh" scripts/
-chmod +x scripts/check-pii-channels.sh scripts/check-io-deadlines.sh scripts/check-data-lifecycle.sh scripts/check-isolation-tests.sh scripts/check-disciplines.sh scripts/check-identity.sh
+   "$SKILL/assets/check-data-lifecycle.sh" "$SKILL/assets/check-isolation-tests.sh" "$SKILL/assets/check-disciplines.sh" scripts/
+chmod +x scripts/check-pii-channels.sh scripts/check-io-deadlines.sh scripts/check-data-lifecycle.sh scripts/check-isolation-tests.sh scripts/check-disciplines.sh
 mkdir -p src/use-cases
 
 printf 'export const s = async (u: { email: string }) => fetch(`/search?email=${u.email}`);\n' > src/use-cases/leak.ts
 git add src/use-cases/leak.ts
 expect_err "pii guard blocks an email in a query string" bash scripts/check-pii-channels.sh
-# Since 2026-09-10 the three safe guards are hook gate 5 through check-disciplines.sh: the
+# Since 2026-09-10 the three safe guards are hook gate 4 through check-disciplines.sh: the
 # same staged leak is red through the hook itself, with the rule number, before lint runs.
 if bash .githooks/pre-commit >"$LOG" 2>&1; then cat "$LOG"; fail "fast hook accepted a personal-data query string (rule 27)"
 elif grep -q "rule 27" "$LOG"; then pass "fast hook stops on the discipline tripwires (rule 27)"
@@ -816,95 +815,6 @@ printf 'export const s = async (d: string) => fetch(`/items?discard=${d}`);\n' >
 git add src/use-cases/discard.ts
 expect_ok "pii guard reads ?discard= as one word, not card (rule 27)" bash scripts/check-pii-channels.sh
 git reset -q && rm src/use-cases/discard.ts
-
-# Rule 26 tripwire (2026-09-09): the committer's multi-word name or email in a tracked
-# file is red, in both orders; a one-word git name is a handle and passes beside its
-# project name; CODEOWNERS is exempt; and the fast hook stops on gate 4 with the rule
-# number, which is the wiring proof (the script was copied with the guards above, since
-# the hook runs it as gate 4 before the discipline gate the rule-27 proof relies on).
-git config user.name 'Ada Lovelace'
-git config user.email 'ada@example.invalid'
-printf '# Decided by Ada Lovelace\n' > decision.md
-git add decision.md
-expect_err "identity guard blocks the committer's name in a tracked file (rule 26)" bash scripts/check-identity.sh
-if bash .githooks/pre-commit >"$LOG" 2>&1; then cat "$LOG"; fail "fast hook accepted a file naming the committer (rule 26)"
-elif grep -q 'hard rule 26' "$LOG"; then pass "fast hook stops on the identity gate (rule 26)"
-else cat "$LOG"; fail "fast hook failed, but not on the identity gate"; fi
-git reset -q && rm decision.md
-printf 'reviewed by lovelace ada\n' > decision.md && git add decision.md
-expect_err "identity guard blocks the name reversed, any case (rule 26)" bash scripts/check-identity.sh
-git reset -q && rm decision.md
-printf 'contact ada@example.invalid\n' > decision.md && git add decision.md
-expect_err "identity guard blocks the committer's email (rule 26)" bash scripts/check-identity.sh
-git reset -q && rm decision.md
-printf 'maintained by adalovelace\n' > decision.md && git add decision.md
-expect_ok "identity guard passes a handle (rule 26)" bash scripts/check-identity.sh
-git reset -q && rm decision.md
-printf '* @adalovelace Ada Lovelace\n' > .github/CODEOWNERS && git add .github/CODEOWNERS
-expect_ok "identity guard exempts CODEOWNERS (rule 26)" bash scripts/check-identity.sh
-git reset -q && rm .github/CODEOWNERS
-# 2026-12-21: a denylist entry under four characters counted for nothing, the citation order
-# "Last, First" passed, and a name removed from the tree still shipped in history. Each is red
-# on its rule tag, so a formatting slip cannot pass for the gate.
-expect_tagged_red() { # desc, then the command
-  local desc="$1"; shift
-  if "$@" >"$LOG" 2>&1; then cat "$LOG"; fail "$desc (expected non-zero exit)"
-  elif grep -q 'hard rule 26' "$LOG"; then pass "$desc"
-  else cat "$LOG"; fail "$desc failed, but not on rule 26"; fi
-}
-printf 'built for IBM\n' > decision.md && git add decision.md
-expect_tagged_red "identity guard blocks a three-letter denylist entry (rule 26)" env IDENTITY_DENYLIST=IBM bash scripts/check-identity.sh
-git reset -q && rm decision.md
-printf 'driver: ibmdb2\n' > decision.md && git add decision.md
-expect_ok "identity guard matches a denylist entry as a whole word (rule 26)" env IDENTITY_DENYLIST=IBM bash scripts/check-identity.sh
-git reset -q && rm decision.md
-printf 'Author: Lovelace, Ada\n' > decision.md && git add decision.md
-expect_tagged_red "identity guard blocks the citation order Last, First (rule 26)" bash scripts/check-identity.sh
-git reset -q && rm decision.md
-HIST="$(mktemp -d)"
-(
-  cd "$HIST" && git init -q && git config user.name 'Ada Lovelace' && git config user.email 'ada@example.invalid'
-  printf '# by Ada Lovelace\n' > n.md && git add n.md && git commit -q -m 'docs: n'
-  printf '# by atelier\n' > n.md && git commit -q -am 'docs: neutral handle'
-)
-expect_ok "identity guard --all reads only today's tree (rule 26)" bash -c "cd '$HIST' && bash '$PWD/scripts/check-identity.sh' --all"
-expect_tagged_red "identity guard --history finds a name removed from the tree (rule 26)" bash -c "cd '$HIST' && bash '$PWD/scripts/check-identity.sh' --history"
-rm -rf "$HIST"
-# Public blocks, private warns (2026-10-18): a committed .github/visibility reading private
-# turns the same hit into a warning that still names the rule; CI's REPO_VISIBILITY
-# outranks the file; any other word in the file is public; and a file saying private on a
-# public host is red with no name planted at all. The file counts once staged: an untracked
-# one is no declaration (2026-12-20), proven red first.
-printf '# Decided by Ada Lovelace\n' > decision.md && git add decision.md
-printf 'private\n' > .github/visibility
-if bash scripts/check-identity.sh >"$LOG" 2>&1; then cat "$LOG"; fail "identity guard took an untracked .github/visibility as the declaration (rule 26)"
-elif grep -q 'hard rule 26' "$LOG"; then pass "identity guard ignores an untracked visibility file (rule 26)"
-else cat "$LOG"; fail "identity guard failed, but not on rule 26"; fi
-rm .github/visibility
-printf 'private\n' > .github/visibility && git add .github/visibility
-if bash scripts/check-identity.sh >"$LOG" 2>&1 && grep -q 'warning: .*hard rule 26' "$LOG"; then pass "identity guard warns, not blocks, in a private repository (rule 26)"
-else cat "$LOG"; fail "identity guard did not warn with the rule in a private repository (rule 26)"; fi
-if REPO_VISIBILITY=public bash scripts/check-identity.sh >"$LOG" 2>&1; then cat "$LOG"; fail "identity guard let a file saying private outrank a public host (rule 26)"
-elif grep -q '.github/visibility says private' "$LOG"; then pass "identity guard takes the host's public answer over the file (rule 26)"
-else cat "$LOG"; fail "identity guard failed on a public host, but not on the stale file (rule 26)"; fi
-printf 'internal\n' > .github/visibility && git add .github/visibility
-if bash scripts/check-identity.sh >"$LOG" 2>&1; then cat "$LOG"; fail "identity guard warned on a file that does not say private (rule 26)"
-elif grep -q 'hard rule 26' "$LOG"; then pass "identity guard treats any other word in the file as public (rule 26)"
-else cat "$LOG"; fail "identity guard failed, but not on rule 26"; fi
-git rm -q --cached .github/visibility && rm .github/visibility
-if REPO_VISIBILITY=private bash scripts/check-identity.sh >"$LOG" 2>&1 && grep -q 'warning: .*hard rule 26' "$LOG"; then pass "identity guard warns when the host says private (rule 26)"
-else cat "$LOG"; fail "identity guard did not warn on a private host (rule 26)"; fi
-git reset -q && rm decision.md
-printf 'private\n' > .github/visibility && git add .github/visibility
-if REPO_VISIBILITY=public bash scripts/check-identity.sh --all >"$LOG" 2>&1; then cat "$LOG"; fail "identity guard passed a stale private file on a public host (rule 26)"
-elif grep -q '.github/visibility says private' "$LOG"; then pass "identity guard fails a stale private file on a public host with no name planted (rule 26)"
-else cat "$LOG"; fail "identity guard failed, but not on the stale file (rule 26)"; fi
-git rm -q --cached .github/visibility && rm .github/visibility
-git config user.name 'atelier' && git config user.email 'atelier@example.invalid'
-printf 'name: atelier-smoke-fixture\n' > handle.md && git add handle.md
-expect_ok "identity guard treats a one-word git name as a handle (rule 26)" bash scripts/check-identity.sh
-git reset -q && rm handle.md
-git config --unset user.name && git config --unset user.email
 
 echo "== reply gate (the Interaction section, a Claude Code Stop hook) =="
 # Copied as the bootstrap does (bun-typescript.md, step 14); the proof runs the copied settings' own Stop
@@ -1046,7 +956,7 @@ git add migrations/0004_drop_fk.sql
 expect_ok "lifecycle guard passes a dropped constraint (rule 30)" bash scripts/check-data-lifecycle.sh
 git reset -q && rm -rf migrations
 # A mistyped mode ran as an empty staged scan and passed until 2026-12-21; now a usage error.
-for guard in check-pii-channels check-io-deadlines check-data-lifecycle check-identity check-isolation-tests; do
+for guard in check-pii-channels check-io-deadlines check-data-lifecycle check-isolation-tests; do
   expect_red_on "unknown mode" "$guard refuses a mistyped mode (--All)" bash "scripts/$guard.sh" --All
 done
 
@@ -1174,7 +1084,7 @@ expect_ok "check-skill-pin.sh degrades, not blocks, when no upstream is configur
   env -u SKILL_PIN_UPSTREAM bash scripts/check-skill-pin.sh
 rm -rf .claude
 
-echo "== fast pre-commit hook end-to-end (the 7 fast gates: size, package.json, gitleaks, identity, disciplines, lint:staged, typecheck) =="
+echo "== fast pre-commit hook end-to-end (the 6 fast gates: size, package.json, gitleaks, disciplines, lint:staged, typecheck) =="
 # tsconfig.json is staged too: with untracked TypeScript beside it the hook typechecks an export
 # of the index, which holds only what a commit would (a real repository has tsconfig.json committed).
 git add package.json tsconfig.json src/domain/result.ts src/domain/greeting.ts src/domain/greeting.test.ts \
@@ -1193,7 +1103,7 @@ if command -v gitleaks >/dev/null 2>&1; then
 else
   echo "  skip: gitleaks not on PATH, the hook's secret-scan case needs it"
 fi
-# Gate 6 fails on a warning too: prettier/prettier is a warning, and until 2026-09-27
+# Gate 5 fails on a warning too: prettier/prettier is a warning, and until 2026-09-27
 # lint-staged.sh ran eslint without --max-warnings=0, so a formatting slip passed the hook.
 cat > src/domain/spacey.ts <<'EOF'
 export const spacey = (n: number): number =>   n + 1;
@@ -1223,11 +1133,6 @@ echo "== CI-only gates run directly (the full suite, coverage, and mutation are 
 expect_ok "mutation gate (Stryker on the staged domain files)" bun run mutate:staged
 expect_ok "ci.yml asset is present" test -f .github/workflows/ci.yml
 expect_ok "ci.yml wires the package.json gate" grep -q "check-package-json.sh" .github/workflows/ci.yml
-identity_step_gets_visibility() { # $1 workflow: rule 26 warns or blocks on the host's own answer
-  awk '/- name: identity in file contents/{f=1; next} f && /- name:/{exit} f' "$1" \
-    | grep -qF 'REPO_VISIBILITY: ${{ github.event.repository.private &&'
-}
-expect_ok "ci.yml hands the identity step the host's visibility (rule 26)" identity_step_gets_visibility .github/workflows/ci.yml
 expect_ok "ci.yml runs the README Verify block (canon 12.1; nothing ran it until 2026-09-27)" grep -q "bash scripts/check-docs.sh" .github/workflows/ci.yml
 expect_ok "ci.yml runs the full suite in random order, coverage, and mutation" bash -c 'grep -q "bun test --randomize" .github/workflows/ci.yml && grep -q "bun run coverage" .github/workflows/ci.yml && grep -q "mutate" .github/workflows/ci.yml'
 # The cadence (2026-09-03): the merge gate mutates the changed files only, on

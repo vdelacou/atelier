@@ -9,7 +9,7 @@
 # proves:
 #
 #   - every gate passes on a conforming tree: the fast pre-commit-java hook
-#     (size, pom sanity, suppressions, gitleaks, identity, disciplines, spotless)
+#     (size, pom sanity, suppressions, gitleaks, disciplines, spotless)
 #     as a real hooked commit, plus the
 #     CI gates (verify with the JaCoCo tiers, PIT) run directly, and commit-msg
 #   - every gate FAILS on the violation it exists to block: a version range,
@@ -90,7 +90,7 @@ cp "$SKILL/assets/commit-msg" .githooks/commit-msg
 cp "$SKILL/assets/check-commit-size.sh" "$SKILL/assets/check-pom.sh" "$SKILL/assets/check-commit-messages.sh" "$SKILL/assets/check-commit-range.sh" "$SKILL/assets/pit-changed.sh" "$SKILL/assets/check-pit-score.py" scripts/
 cp "$SKILL/assets/check-pii-channels.sh" "$SKILL/assets/check-io-deadlines.sh" \
    "$SKILL/assets/check-data-lifecycle.sh" "$SKILL/assets/check-isolation-tests.sh" scripts/
-cp "$SKILL/assets/check-no-suppressions.sh" "$SKILL/assets/check-identity.sh" "$SKILL/assets/check-disciplines.sh" scripts/
+cp "$SKILL/assets/check-no-suppressions.sh" "$SKILL/assets/check-disciplines.sh" scripts/
 cp "$SKILL/assets/java/pmd-ruleset.xml" pmd-ruleset.xml
 cp "$SKILL/assets/gitattributes" .gitattributes
 expect_ok "the shipped .gitattributes keeps a checkout LF under core.autocrlf=true (CRLF without it; mvnw.cmd CRLF)" \
@@ -394,11 +394,6 @@ else cat "$LOG"; fail "pit-changed.sh on a branch never pushed"; fi
 rm -rf "$lp"
 # JUnit logs its random-order seed below INFO, so no run printed one until the workflow
 # picked, printed and passed it (2026-09-27); the seeds above prove the flag replays.
-identity_step_gets_visibility() { # $1 workflow: rule 26 warns or blocks on the host's own answer
-  awk '/- name: identity in file contents/{f=1; next} f && /- name:/{exit} f' "$1" \
-    | grep -qF 'REPO_VISIBILITY: ${{ github.event.repository.private &&'
-}
-expect_ok "ci-java.yml hands the identity step the host's visibility (rule 26)" identity_step_gets_visibility "$SKILL/assets/ci-java.yml"
 expect_ok "ci-java.yml prints the JUnit seed and passes it to verify (rule 36)" \
   bash -c 'grep -q "junit random-order seed" "$1" && grep -q "verify -Djunit.jupiter.execution.order.random.seed=" "$1"' _ "$SKILL/assets/ci-java.yml"
 expect_ok "mutation-java.yml is the scheduled full sweep" \
@@ -514,36 +509,6 @@ elif grep -q 'rule 38' "$LOG"; then pass "check-commit-range.sh rejects a merge 
 else cat "$LOG"; fail "check-commit-range.sh rejected the merge, but not for rule 38"; fi
 git reset -q --mixed "$pre_merge" && git branch -q -D smoke-side
 
-# 4c. Rule 26 (2026-09-09): the identity guard is hook gate 5 in this variant. A Java
-# file naming the committer is red standalone and through the hook, with the rule
-# number; the scaffold under its one-word git name passes --all.
-git config user.name 'Ada Lovelace'
-cat > src/main/java/com/example/app/domain/Credit.java <<'EOF'
-package com.example.app.domain;
-
-// Reviewed by Ada Lovelace
-public interface Credit {
-  static int apply(int cents) {
-    return cents;
-  }
-}
-EOF
-git add src/main/java/com/example/app/domain/Credit.java
-expect_err "identity guard blocks a Java comment naming the committer (rule 26)" bash scripts/check-identity.sh
-if bash .githooks/pre-commit >"$LOG" 2>&1; then cat "$LOG"; fail "the Java hook accepted a file naming the committer (rule 26)"
-elif grep -q 'hard rule 26' "$LOG"; then pass "the Java hook stops on the identity gate (rule 26)"
-else cat "$LOG"; fail "the Java hook failed, but not on the identity gate"; fi
-git reset -q -- src/main/java/com/example/app/domain/Credit.java && rm src/main/java/com/example/app/domain/Credit.java
-# Public blocks, private warns (2026-10-18): the same hit in a repository that declares
-# itself private is a warning that still names the rule.
-printf 'Reviewed by Ada Lovelace\n' > decision.md && git add decision.md
-mkdir -p .github && printf 'private\n' > .github/visibility && git add .github/visibility
-if bash scripts/check-identity.sh >"$LOG" 2>&1 && grep -q 'warning: .*hard rule 26' "$LOG"; then pass "identity guard warns, not blocks, in a private repository (rule 26)"
-else cat "$LOG"; fail "identity guard did not warn with the rule in a private repository (rule 26)"; fi
-git reset -q -- decision.md .github/visibility && rm decision.md .github/visibility && { rmdir .github 2>/dev/null || true; }
-git config user.name 'atelier-smoke'
-expect_ok "identity guard passes the scaffold under a one-word git name with --all (rule 26)" bash scripts/check-identity.sh --all
-
 echo "== reply gate (the Interaction section, a Claude Code Stop hook) =="
 # Copied as the bootstrap does (java-quarkus.md, Gates and hooks); the proof runs the copied settings' own Stop
 # command, so settings that pointed anywhere but the copied script fail here too. Red
@@ -605,7 +570,7 @@ public class LookupResource {
 EOF
 git add src/main/java/com/example/app/api/LookupResource.java
 expect_err "pii guard blocks a Java @QueryParam(\"email\")" bash scripts/check-pii-channels.sh
-# Since 2026-09-10 the three safe guards are hook gate 6 through check-disciplines.sh.
+# Since 2026-09-10 the three safe guards are hook gate 5 through check-disciplines.sh.
 if bash .githooks/pre-commit >"$LOG" 2>&1; then cat "$LOG"; fail "the Java hook accepted a @QueryParam(\"email\") (rule 27)"
 elif grep -q "rule 27" "$LOG"; then pass "the Java hook stops on the discipline tripwires (rule 27)"
 else cat "$LOG"; fail "the Java hook failed, but not on the discipline tripwires"; fi
