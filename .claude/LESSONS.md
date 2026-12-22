@@ -2,6 +2,12 @@
 
 Journal of mistakes, decisions, and gotchas for this repo, newest first. Append-only between compaction passes: supersede a decision with a newer `[decision]`; only an approved compaction pass rewrites or retires entries, into `.claude/lessons.archive.md`. Format and triggers: `skills/atelier/references/lessons.md`.
 
+## [gotcha] 2026-12-22 | a GitHub concurrency group queues one run, not all of them
+
+`cancel-in-progress: false` protects the running job only: the group holds one waiting run, and a newer arrival cancels it. `land.yml` relied on the opposite, so when three pull requests finished CI together the land run of green PR #44 was cancelled with zero jobs and nothing retried it. A group on the workflow is worse, since runs whose job is then skipped take the waiting place too. The lock now sits on the job, with `queue: max`, which keeps up to 100 waiting runs in order.
+
+Rule for next time: set `queue: max` on any group whose runs must all happen, and read the platform's current documentation before building around a limit: the first fix was a sweep script holding a write token, and one documented line replaced it. And read a pull request's state before saying it merged: a watcher that ends is not a merge.
+
 ## [decision] 2026-12-22 | rule 26 protects clients and private people only, and its gate is gone
 
 The owner found rule 26 more trouble than it was worth. It banned the author's own name and company in files, which open source does on purpose, and its gate had grown to 151 lines, three modes, a visibility file and a secret that was never set here, so CI had never checked a client's name. The rule now says: never add a client's name, or a private person's name or contact details, unless the user asked. `check-identity.sh` and its wiring are deleted, and canon 13.5 is narrowed to match. Accepted loss: nothing automatic catches a client name written by accident. This supersedes the 2026-10-18 public/private split and the 2026-12-21 `--history` entry.

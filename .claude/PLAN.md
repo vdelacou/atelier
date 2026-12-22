@@ -67,7 +67,8 @@ cite the gates the earlier steps change.
 - Plan committed; E1-E6 answered. Step 1 done on branch `fix/council-flaws-1` (three commits;
   smoke-test.sh 204 checks, smoke-test-next.sh 69, both green); landed as PR #38.
 - Step 6 done on branch `fix/council-landing` (F38, F39, F40, F41, E3 bot skip, N18); landed as
-  PR #39. F42 (re-fire land on a late check) left open: suspected, never observed;
+  PR #39. F42 (re-fire land on a late check) left open there, then observed on PR #44
+  (below);
   a stranded pull request lands on its next push. Found on the way: this repository's own host has
   no ruleset, so `main` takes a force push; `check-host.py --apply --yes` is the owner's call.
   N23 covered six gates, not seven: the wrapper check-disciplines.sh passes its argument through.
@@ -93,6 +94,9 @@ cite the gates the earlier steps change.
   away with rule 26's gate. The review skill's step 3 still carried rule 26's old ban: fixed here.
 - Step 3 done on branch `fix/council-java-gates` (F10-F14, N5, N6). The Java smoke runs here after all:
   a Maven sits in `~/.m2/wrapper/dists`, put on PATH for the run.
+- Step 6 repaired on branch `fix/land-sweep`: step 6's lock let a third land run cancel the waiting one, and
+  green PR #44 sat open until its run was rerun by hand. The lock moved to the job with
+  `queue: max`, and a pull request into another branch no longer lands itself.
 - Standing approval from the owner, 2026-12-22: commit, push and open the pull request for the rule 26
   change and for each remaining step (3, 4, 5, 7, 8, 9) without asking each time, one pull request per
   step, landing on green CI. Stop and ask when a step needs an owner's decision or goes beyond this

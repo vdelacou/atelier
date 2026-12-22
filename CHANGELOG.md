@@ -49,6 +49,10 @@ whole, not any single skill.
 
 ### Fixed
 
+- `land.yml` and `land-on-green.sh`: a green pull request no longer strands when several finish CI close
+  together. GitHub keeps one land run waiting and cancels it for a newer one; `queue: max` keeps them all. A
+  pull request into a branch other than the default one no longer lands itself, and the job may read commit
+  statuses in a private repository. Copy both files.
 - Java: `LayerRulesTest` rejects a class outside the five layers, an adapter that calls a use-case, a domain
   class that depends on anything but itself and the JDK, and every JDK class that opens a file by name. A
   path through a `shared` package, `new PrintWriter("x")` and an infra-to-use-case call all passed. Copy
