@@ -35,7 +35,8 @@ The gate skeleton every atelier Java repo carries, framework-free: a Quarkus ser
   <!-- Exact pins only (rule 19): no ranges, no -SNAPSHOT dependencies. -->
   <properties>
     <!-- your root package, the one place it is written: the coverage tiers and the mutation scope read it,
-         and check-pom.sh fails when src/main/java has no such folder -->
+         at the root (com.example.app.domain) and under a feature (com.example.app.orders.domain), and
+         check-pom.sh fails when src/main/java has no such package -->
     <app.package>com.example.app</app.package>
     <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -49,7 +50,7 @@ The gate skeleton every atelier Java repo carries, framework-free: a Quarkus ser
     <pitest-junit5.plugin.version>1.2.3</pitest-junit5.plugin.version>
     <pitest.threads>4</pitest.threads>
     <!-- the mutation scope; scripts/pit-changed.sh narrows it to the changed classes with -Dpitest.targetClasses= -->
-    <pitest.targetClasses>${app.package}.domain.*,${app.package}.usecases.*</pitest.targetClasses>
+    <pitest.targetClasses>${app.package}*.domain.*,${app.package}*.usecases.*</pitest.targetClasses>
     <enforcer.plugin.version>3.6.3</enforcer.plugin.version>
     <pmd.plugin.version>3.28.0</pmd.plugin.version>
     <archunit.version>1.5.0</archunit.version>
@@ -148,8 +149,10 @@ The gate skeleton every atelier Java repo carries, framework-free: a Quarkus ser
                 <rule>
                   <element>PACKAGE</element>
                   <includes>
-                    <include>${app.package}.domain*</include>
-                    <include>${app.package}.usecases*</include>
+                    <include>${app.package}*.domain</include>
+                    <include>${app.package}*.domain.*</include>
+                    <include>${app.package}*.usecases</include>
+                    <include>${app.package}*.usecases.*</include>
                   </includes>
                   <limits>
                     <limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>1.00</minimum></limit>
@@ -158,9 +161,12 @@ The gate skeleton every atelier Java repo carries, framework-free: a Quarkus ser
                 <rule>
                   <element>PACKAGE</element>
                   <includes>
-                    <include>${app.package}.infra*</include>
-                    <include>${app.package}.api*</include>
-                    <include>${app.package}.composition*</include>
+                    <include>${app.package}*.infra</include>
+                    <include>${app.package}*.infra.*</include>
+                    <include>${app.package}*.api</include>
+                    <include>${app.package}*.api.*</include>
+                    <include>${app.package}*.composition</include>
+                    <include>${app.package}*.composition.*</include>
                   </includes>
                   <limits>
                     <limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>0.80</minimum></limit>
@@ -193,7 +199,7 @@ The gate skeleton every atelier Java repo carries, framework-free: a Quarkus ser
                (@QuarkusTest boots the application) and the ArchUnit test (reads bytecode,
                executes nothing) -->
           <excludedTestClasses>
-            <param>${app.package}.api.*</param>
+            <param>${app.package}*.api.*</param>
             <param>${app.package}.architecture.*</param>
           </excludedTestClasses>
           <mutationThreshold>90</mutationThreshold>
@@ -576,7 +582,7 @@ CI (`assets/ci-java.yml`) re-runs the commit-message and pom gates, scans the fu
 ## Bootstrap checklist (fresh Java repo)
 
 1. `quarkus create app com.example:app` (or the Maven archetype); commit the wrapper; delete sample code.
-2. Parent pom: start from the canonical `pom.xml` above (compiler `-Werror`, Spotless + google-java-format, JaCoCo tier rules, PIT `mutationThreshold=90` scoped to `domain`/`usecases`, enforcer with `requireJavaVersion`/`requireReleaseDeps`/`requireUpperBoundDeps`), apply The Quarkus delta (the pinned BOM and its extensions, less `requireUpperBoundDeps` and the JUnit pin), commit `.mvn/jvm.config`. Set `<groupId>`, `<artifactId>` and `<app.package>` to your own: the coverage tiers and the mutation scope are written against that property, and with the sample's package they matched nothing and passed. Exact versions everywhere.
+2. Parent pom: start from the canonical `pom.xml` above (compiler `-Werror`, Spotless + google-java-format, JaCoCo tier rules, PIT `mutationThreshold=90` scoped to `domain`/`usecases`, enforcer with `requireJavaVersion`/`requireReleaseDeps`/`requireUpperBoundDeps`), apply The Quarkus delta (the pinned BOM and its extensions, less `requireUpperBoundDeps` and the JUnit pin), commit `.mvn/jvm.config`. Set `<groupId>`, `<artifactId>` and `<app.package>` to your own: the coverage tiers and the mutation scope are written against that property, and with the sample's package they matched nothing and passed. They read the five layers at that root and under a feature (`com.example.app.orders.domain`). Exact versions everywhere.
 3. Scaffold packages: `domain`, `usecases/ports`, `infra`, `api`, `composition`; copy the shipped domain assets into `domain` rather than hand-writing them, then rename their package to your own groupId:
    ```bash
    mkdir -p src/main/java/<pkg>/domain src/test/java/<pkg>/architecture

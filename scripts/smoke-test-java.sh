@@ -1061,6 +1061,23 @@ public interface Untested {
 EOF
 expect_red "Rule violated for package com.example.app.infra: lines covered ratio" "JaCoCo tier blocks an untested infra class" ./mvnw -B verify
 rm -r src/main/java/com/example/app/infra
+# A feature-first root (com.example.app.orders.domain) matched neither gate until 2026-12-22.
+mkdir -p src/main/java/com/example/app/orders/domain
+cat > src/main/java/com/example/app/orders/domain/Untested.java <<'EOF'
+package com.example.app.orders.domain;
+
+public interface Untested {
+  static int dead(int n) {
+    return n + 1;
+  }
+}
+EOF
+expect_ok "check-pom.sh passes a feature-first root" bash scripts/check-pom.sh
+expect_red "Rule violated for package com.example.app.orders.domain: lines covered ratio" "JaCoCo tier blocks an untested domain class under a feature" ./mvnw -B verify
+rm -rf target/pit-reports
+./mvnw -q test-compile org.pitest:pitest-maven:mutationCoverage >"$LOG" 2>&1 || true   # the score is not the point here
+expect_ok "PIT mutates a domain class under a feature" grep -q "com.example.app.orders.domain.Untested" target/pit-reports/mutations.xml
+rm -r src/main/java/com/example/app/orders
 
 # 8. PIT blocks a covered-but-unasserted method (line coverage green, mutants survive).
 cat > src/main/java/com/example/app/domain/Unasserted.java <<'EOF'
