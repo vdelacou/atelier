@@ -35,7 +35,7 @@ Minimal skeleton:
     "test": "bun test --randomize",
     "typecheck": "tsc --noEmit",
     "coverage": "bun run scripts/check-coverage.ts",
-    "mutate": "stryker run && bun run scripts/check-mutation-score.ts",
+    "mutate": "stryker run --force && bun run scripts/check-mutation-score.ts",
     "mutate:changed": "bash scripts/mutate-changed.sh",
     "mutate:staged": "bash scripts/mutate-staged.sh"
   },
@@ -527,6 +527,7 @@ export type Logger = {
 
 ```ts
 // src/infra/logger.ts: Winston-backed adapter, real for production
+import type { LoggerOptions } from 'winston';
 import { createLogger, format, transports } from 'winston';
 import type { Logger } from '../use-cases/ports/logger.ts';
 
@@ -537,16 +538,14 @@ import type { Logger } from '../use-cases/ports/logger.ts';
 const REDACTED_KEY = /^name$|(password|token|authorization|apikey|secret|email|phone|ssn|iban|card|dob|birthdate|address|firstname|lastname|fullname|displayname|surname)$/; // extend with the domain's own
 const MAX_DEPTH = 8;
 
-const isRedactedKey = (key: string): boolean => REDACTED_KEY.test(key.toLowerCase().replace(/[_-]/g, ''));
+const isRedactedKey = (key: string): boolean => REDACTED_KEY.test(key.toLowerCase().replaceAll(/[_-]/g, ''));
 
 // a copy, never the caller's object: the value logged is still in use after the call
 const redactValue = (value: unknown, depth: number): unknown => {
   if (depth > MAX_DEPTH) return '[TRUNCATED]';
   if (Array.isArray(value)) return value.map((item) => redactValue(item, depth + 1));
   if (value === null || typeof value !== 'object' || value instanceof Error) return value;
-  return Object.fromEntries(
-    Object.entries(value).map(([key, inner]) => [key, isRedactedKey(key) ? '[REDACTED]' : redactValue(inner, depth + 1)]),
-  );
+  return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, isRedactedKey(key) ? '[REDACTED]' : redactValue(inner, depth + 1)]));
 };
 
 const redactFormat = format((info) => {
@@ -556,12 +555,9 @@ const redactFormat = format((info) => {
   return info;
 });
 
-export const createWinstonLogger = (level: string): Logger => {
-  const winston = createLogger({
-    level,
-    format: format.combine(redactFormat(), format.json()),
-    transports: [new transports.Console()],
-  });
+// The sinks are a parameter so a test reads what was written; production takes the console.
+export const createWinstonLogger = (level: string, sinks: LoggerOptions['transports'] = [new transports.Console()]): Logger => {
+  const winston = createLogger({ level, format: format.combine(redactFormat(), format.json()), transports: sinks });
   return {
     info: (event, meta) => winston.info(event, meta),
     warn: (event, meta) => winston.warn(event, meta),
@@ -582,9 +578,15 @@ export const createLoggerFake = (): LoggerFake => {
   const calls: { level: 'info' | 'warn' | 'error'; event: string; meta?: LogMeta }[] = [];
   return {
     calls,
-    info: (event, meta) => { calls.push({ level: 'info', event, meta }); },
-    warn: (event, meta) => { calls.push({ level: 'warn', event, meta }); },
-    error: (event, meta) => { calls.push({ level: 'error', event, meta }); },
+    info: (event, meta) => {
+      calls.push({ level: 'info', event, meta });
+    },
+    warn: (event, meta) => {
+      calls.push({ level: 'warn', event, meta });
+    },
+    error: (event, meta) => {
+      calls.push({ level: 'error', event, meta });
+    },
   };
 };
 ```
@@ -620,7 +622,7 @@ Why: keeping file IO on `Bun.file` is faster, has zero import ceremony, fits the
 
 ## Bootstrap checklist (fresh Bun repo)
 
-1. `mkdir <new-repo> && cd <new-repo> && bun init -y`.
+1. `mkdir <new-repo> && cd <new-repo> && bun init -y`, then `rm -f index.ts CLAUDE.md`: the generated `index.ts` breaks the lint, and the generated `CLAUDE.md` gives an agent rules this standard contradicts.
 2. Replace `package.json` with the skeleton above (devDependencies include `eslint-plugin-sonarjs`; scripts include `test`, `lint`, `lint:strict`, `lint:staged`, `typecheck`, `coverage`, `mutate`, `mutate:changed`, `mutate:staged`, `start`. Keep `test` as the skeleton has it, `bun test --randomize` (rule 36) and nothing more; never add `--pass-with-no-tests`, which turns a suite that has vanished into a green run, the gate-that-cannot-fail canon 15.10 rejects). **No `"latest"` or `"*"` anywhere**; the skeleton's `^X.Y.Z` ranges are samples; bump them in step 7 below.
 3. Create `tsconfig.json` with the block above (includes `"types": ["bun"]`).
 4. Create `eslint.config.js` with the flat config above (includes `sonarjs.configs.recommended` and type-aware `@typescript-eslint` rules behind `LINT_STRICT=1`).
@@ -628,8 +630,8 @@ Why: keeping file IO on `Bun.file` is faster, has zero import ceremony, fits the
 6. Drop in a Node `.gitignore`, plus `*-service-account*.json` if Firebase is in play, and `cp <skill-path>/assets/gitattributes .gitattributes` (text checks out LF on every machine: Git for Windows turns a checkout CRLF without it, and the formatter's `endOfLine: 'lf'` then fails every file).
 7. `bun install` to resolve the skeleton's ranges; then `bun update` to bump every dep to its current latest matching version. Commit `bun.lock` and the updated `package.json` together. From this point, every new dep is added via `bun add <pkg>` (runtime) or `bun add -d <pkg>` (dev), never hand-edit `package.json`.
 8. Scaffold the Clean Architecture layout (see `references/architecture.md`): `mkdir -p src/{domain,use-cases/ports,infra,presenter,composition,test-helpers}`.
-9. Create `src/domain/result.ts` with the `Result<T, E>` type and helpers from `references/result-type.md`.
-10. Create `src/use-cases/ports/logger.ts` and `src/infra/logger.ts` with the port + Winston adapter above; create `src/test-helpers/logger-fake.ts`.
+9. Copy the `Result<T, E>` helpers with their test: `cp <skill-path>/assets/result.ts src/domain/result.ts` and `cp <skill-path>/assets/result.test.ts src/domain/result.test.ts` (`references/result-type.md` explains them; without the test the file fails the coverage and mutation gates).
+10. `bun add winston`, then create `src/use-cases/ports/logger.ts` and `src/test-helpers/logger-fake.ts` from the blocks above, and copy the adapter with its test: `cp <skill-path>/assets/logger.ts src/infra/logger.ts` and `cp <skill-path>/assets/logger.test.ts src/infra/logger.test.ts`.
 11. Copy the canonical helpers from the skill's `assets/`:
     - `cp <skill-path>/assets/format-error.ts src/domain/utilities/format-error.ts`
     - `cp <skill-path>/assets/format-error.test.ts src/domain/utilities/format-error.test.ts` (format-error is in the mutation scope; its shipped test keeps it above the 90% gate)
@@ -651,7 +653,7 @@ Why: keeping file IO on `Bun.file` is faster, has zero import ceremony, fits the
     - `cp <skill-path>/assets/check-commit-size.sh scripts/check-commit-size.sh`
     - `cp <skill-path>/assets/check-package-json.sh scripts/check-package-json.sh`
     - `chmod +x scripts/check-commit-size.sh scripts/check-package-json.sh`
-    - `mkdir -p .githooks`
+    - `mkdir -p .githooks .github/workflows`
     - `cp <skill-path>/assets/lint-staged.sh scripts/lint-staged.sh` (hook gate 5 runs it via the `lint:staged` script)
     - `cp <skill-path>/assets/check-commit-messages.sh scripts/check-commit-messages.sh` (CI re-runs the message check over the pushed range, so `--no-verify` cannot slip one past)
     - `cp <skill-path>/assets/check-commit-range.sh scripts/check-commit-range.sh` (the same for commit SIZE: the hook sees one staged diff, CI walks every commit in the range)
@@ -660,14 +662,14 @@ Why: keeping file IO on `Bun.file` is faster, has zero import ceremony, fits the
     - `cp <skill-path>/assets/check-reply.py scripts/check-reply.py` and `mkdir -p .claude && cp <skill-path>/assets/claude-settings.json .claude/settings.json` (the reply gate: a Claude Code Stop hook, not a git hook, that has the agent restate a reply breaking the Interaction section's mechanical rules; merge its `Stop` entry instead when `.claude/settings.json` exists; `references/workflow.md`, Reply gate)
     - `cp <skill-path>/assets/check-disciplines.sh <skill-path>/assets/check-pii-channels.sh <skill-path>/assets/check-io-deadlines.sh <skill-path>/assets/check-data-lifecycle.sh scripts/` (hook gate 4, rules 27, 29, 30: the three discipline tripwires that are core gates, run by the wrapper; CI runs it with `--all`). Where tenants or owners exist, copy `check-isolation-tests.sh` too and call it beside the wrapper in the hook and CI (rule 28, `references/workflow.md`, Discipline tripwires)
     - `chmod +x scripts/lint-staged.sh scripts/check-commit-messages.sh`
-    - `mkdir -p .github/workflows && cp <skill-path>/assets/ci.yml .github/workflows/ci.yml` (the authoritative gate set: strict lint, tests, coverage, mutation on the changed files, secret scan on a frozen lockfile)
+    - `cp <skill-path>/assets/ci.yml .github/workflows/ci.yml` (the authoritative gate set: strict lint, tests, coverage, mutation on the changed files, secret scan on a frozen lockfile)
     - `cp <skill-path>/assets/check-docs.sh scripts/check-docs.sh` (ci.yml runs the README's `## Verify` block before mutation, entry points only, so a documented command that stopped working fails the push; `references/governance.md`, README stays runnable)
     - `cp <skill-path>/assets/mutation.yml .github/workflows/mutation.yml` (the daily full mutation sweep, `workflow_dispatch` on demand; ci.yml mutates the changed files only, so this is the only place the whole tree is measured)
     - `cp <skill-path>/assets/audit.yml .github/workflows/audit.yml` (the CVE watchdog: daily schedule plus dependency-scoped PR runs; deliberately not a gate on unrelated commits)
     - `cp <skill-path>/assets/check-skill-pin.sh scripts/check-skill-pin.sh` (always: the audit workflow runs it on every run. In a repo that vendors or pins the skill it compares the whole vendored tree against the repository named in its `SKILL_PIN_UPSTREAM` env and fails when any file falls behind; with nothing vendored it passes)
     - `cp <skill-path>/assets/pre-commit .githooks/pre-commit`
     - `cp <skill-path>/assets/commit-msg .githooks/commit-msg` (Conventional Commits validator, hard rule 23: dependency-free, no `package.json` change)
-    - `chmod +x .githooks/pre-commit .githooks/commit-msg`
+    - `chmod +x .githooks/pre-commit .githooks/commit-msg`, and when you stage them `git add --chmod=+x .githooks/pre-commit .githooks/commit-msg` (Git for Windows records them as 644, and a macOS or Linux clone then skips both hooks with a hint nobody reads; CI checks the mode)
     - `git config core.hooksPath .githooks` (picks up both hooks)
     - Optional: `brew install gitleaks` (macOS) or grab a binary from `github.com/gitleaks/gitleaks/releases`. The hook degrades gracefully if missing.
     - See `references/workflow.md` for the gate breakdown (fast hook plus CI set), the commit-message format, and the no-bypass rule.

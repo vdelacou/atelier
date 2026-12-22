@@ -218,16 +218,14 @@ import { createLogger, format, transports } from 'winston';
 const REDACTED_KEY = /^name$|(password|token|authorization|apikey|secret|email|phone|ssn|iban|card|dob|birthdate|address|firstname|lastname|fullname|displayname|surname)$/; // extend with the domain's own
 const MAX_DEPTH = 8;
 
-const isRedactedKey = (key: string): boolean => REDACTED_KEY.test(key.toLowerCase().replace(/[_-]/g, ''));
+const isRedactedKey = (key: string): boolean => REDACTED_KEY.test(key.toLowerCase().replaceAll(/[_-]/g, ''));
 
 // a copy, never the caller's object: the value logged is still in use after the call
 const redactValue = (value: unknown, depth: number): unknown => {
   if (depth > MAX_DEPTH) return '[TRUNCATED]';
   if (Array.isArray(value)) return value.map((item) => redactValue(item, depth + 1));
   if (value === null || typeof value !== 'object' || value instanceof Error) return value;
-  return Object.fromEntries(
-    Object.entries(value).map(([key, inner]) => [key, isRedactedKey(key) ? '[REDACTED]' : redactValue(inner, depth + 1)]),
-  );
+  return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, isRedactedKey(key) ? '[REDACTED]' : redactValue(inner, depth + 1)]));
 };
 
 const redactFormat = format((info) => {
