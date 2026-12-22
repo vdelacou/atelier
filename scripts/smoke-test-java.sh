@@ -325,7 +325,34 @@ expect_ok "check-pom.sh on the canonical pom (rule 19)" bash scripts/check-pom.s
 # tiers matched no class, and an untested domain class passed verify.
 sed -i.bak 's|<app.package>com.example.app</app.package>|<app.package>com.acme.billing</app.package>|' pom.xml && rm pom.xml.bak
 expect_red "<app.package> is com.acme.billing" "check-pom.sh blocks an <app.package> the tree does not have" bash scripts/check-pom.sh
-sed -i.bak 's|<app.package>com.acme.billing</app.package>|<app.package>com.example.app</app.package>|' pom.xml && rm pom.xml.bak
+# The line tools it used until 2026-12-22 read none of the spellings below as Maven does.
+app_package() { # the whole <app.package> element, in the spelling under test
+  python3 - "$1" <<'PYEOF2'
+import pathlib, re, sys
+p = pathlib.Path('pom.xml')
+p.write_text(re.sub(r'(<!-- )?<app\.package>[^<]*</app\.package>( -->)?', lambda _: sys.argv[1], p.read_text(), count=1))
+PYEOF2
+}
+app_package $'<app.package>\n      com.acme.billing\n    </app.package>'
+expect_red "<app.package> is com.acme.billing" "check-pom.sh reads an <app.package> on its own line" bash scripts/check-pom.sh
+app_package '<!-- <app.package>com.acme.billing</app.package> -->'
+expect_ok "check-pom.sh passes a commented-out <app.package>" bash scripts/check-pom.sh
+app_package '<app.package>${project.groupId}.gone</app.package>'
+expect_red "<app.package> is com.example.gone" "check-pom.sh resolves \${project.groupId} before it judges" bash scripts/check-pom.sh
+app_package '<app.package>${project.groupId}.app</app.package>'
+expect_ok "check-pom.sh passes an <app.package> written from \${project.groupId}" bash scripts/check-pom.sh
+app_package '<app.package>com.example.app</app.package>'
+# A module is judged on the value its parent pom sets.
+mkdir -p svc/src/main/java/com/acme/billing
+printf 'package com.acme.billing;\n\npublic record Bill(int cents) {}\n' > svc/src/main/java/com/acme/billing/Bill.java
+printf '<project>\n  <parent>\n    <groupId>com.example</groupId>\n    <artifactId>app</artifactId>\n    <version>0.1.0</version>\n  </parent>\n  <artifactId>svc</artifactId>\n</project>\n' > svc/pom.xml
+expect_red "svc/pom.xml: <app.package> is com.example.app (inherited from pom.xml)" "check-pom.sh blocks a stale <app.package> a module inherits" bash scripts/check-pom.sh
+sed -i.bak 's|</project>|  <properties>\n    <app.package>com.acme.billing</app.package>\n  </properties>\n</project>|' svc/pom.xml && rm svc/pom.xml.bak
+expect_ok "check-pom.sh passes a module that sets its own <app.package>" bash scripts/check-pom.sh
+rm -r svc/src
+sed -i.bak 's|com.acme.billing|com.acme.later|' svc/pom.xml && rm svc/pom.xml.bak
+expect_ok "check-pom.sh is inert on an <app.package> with no Java source yet" bash scripts/check-pom.sh
+rm -r svc
 cp "$SKILL/assets/check-docs.sh" scripts/
 printf '# app\n\n## Install\n\n`git config core.hooksPath .githooks`\n\n## Verify\n\n```bash\n./mvnw -q spotless:check\nbash scripts/check-pom.sh\n```\n' > README.md
 expect_ok "the README's Verify block runs (checklist step 10; ci-java.yml fails without a README)" bash scripts/check-docs.sh
@@ -480,6 +507,13 @@ PYEOF2
 expect_ok "check-pom.sh passes an <exclusion> of a mock library (rule 13)" bash scripts/check-pom.sh
 sed -i.bak 's|<artifactId>client</artifactId>|<artifactId>mockito-inline</artifactId>|' pom.xml && rm pom.xml.bak
 expect_red "(rule 13)" "check-pom.sh still blocks a mock library that carries exclusions (rule 13)" bash scripts/check-pom.sh
+git checkout -q pom.xml
+python3 - <<'PYEOF2'
+import pathlib
+p = pathlib.Path('pom.xml')
+p.write_text(p.read_text().replace('\n  <dependencies>\n', '\n  <dependencies>\n    <dependency><groupId>org.mockito</groupId><artifactId>mockito-core</artifactId><version>5.20.0</version><exclusions><exclusion><groupId>net.bytebuddy</groupId><artifactId>byte-buddy</artifactId></exclusion></exclusions></dependency>\n', 1))
+PYEOF2
+expect_red "(rule 13)" "check-pom.sh blocks a mock library written on one line with its exclusions (rule 13)" bash scripts/check-pom.sh
 git checkout -q pom.xml
 sed -i.bak 's|^  <build>$|  <build>\n    <extensions>\n      <extension>\n        <groupId>com.example</groupId>\n        <artifactId>ext</artifactId>\n        <version>1.0-SNAPSHOT</version>\n      </extension>\n    </extensions>|' pom.xml && rm pom.xml.bak
 expect_red "pins a -SNAPSHOT" "check-pom.sh blocks a -SNAPSHOT build extension (rule 19)" bash scripts/check-pom.sh
