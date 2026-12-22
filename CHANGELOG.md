@@ -82,8 +82,8 @@ whole, not any single skill.
   script. It read `--filter` as the script's name and refused the line.
 - `references/isolation.md` says why `check-isolation-tests.sh` asks `src/infra/http/server.ts` for a 404
   test: that file holds the route table. The guard behaves as before; its selftest now holds the case.
-- The weekly pin canary says that it checks npm pins only. Its advisory database holds no Maven package and
-  answers one with an empty pass, so the Java pins of the templates stay unchecked, now in writing.
+- The weekly pin canary checks the Java pins too, the canonical `pom.xml` and the Quarkus delta, against
+  OSV.dev. It read npm pins only. A BOM's version says nothing about the artifacts it manages.
 - atelier-greenfield's README step names one hook command per variant, never `core.hooksPath` on Next.js.
 - The conformance grader's two false negatives from the 2.9.0 tier-2 pass. a4's 10.11 credits minor
   units under any casing (`amountPaidMinorUnits`), and h7's 10.5 credits an outbox under another name
