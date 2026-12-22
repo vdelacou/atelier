@@ -7,7 +7,10 @@ itself refused to run (2026-12-13). A caret range takes the patch on the next in
 read here.
 
 The pins come from the package.json blocks of the references and from the Next.js smoke fixture,
-which must agree with them. Exit 0 when no pin has an advisory, 1 when one does (each named with its
+which must agree with them. The Java pins (the canonical pom.xml and the Quarkus delta in
+java-quarkus.md) are NOT checked: this endpoint knows npm only, and it answers a Maven coordinate
+with an empty 200, log4j-core 2.14.1 included (probed 2026-12-22), so asking it would always pass.
+A repository built from them has its own scan, assets/audit-java.yml. Exit 0 when no pin has an advisory, 1 when one does (each named with its
 severity, range and title), 2 when the database cannot be read, never a pass.
 
   python3 scripts/check-pin-advisories.py             ask the live database (canary.yml, weekly)
@@ -74,7 +77,7 @@ def run(texts: list[str], asker) -> int:
               file=sys.stderr)
         print("\n".join(lines), file=sys.stderr)
         return 1
-    print(f"check-pin-advisories: {len(query)} exact pin(s), no advisory")
+    print(f"check-pin-advisories: {len(query)} exact npm pin(s), no advisory (Maven pins are not checked)")
     return 0
 
 
