@@ -130,14 +130,17 @@ import sys, yaml
 doc = yaml.safe_load(open(sys.argv[1])) or {}
 on = doc.get("on", doc.get(True)) or {}
 events = sorted(on) if isinstance(on, dict) else sorted([on] if isinstance(on, str) else on)
-if not isinstance(doc.get("concurrency"), (dict, str)) or (isinstance(doc.get("concurrency"), dict) and not doc["concurrency"].get("group")):
-    print("has no concurrency group, so two land runs can each pass the behind check and both merge")
 if events != ["workflow_run"]:
     print(f"runs land-on-green.sh on {', '.join(events)}; only workflow_run keeps the write token away from pull-request code")
 for name, job in (doc.get("jobs") or {}).items():
     steps = job.get("steps") or []
     if "land-on-green.sh" not in str(steps):
         continue
+    lock = job.get("concurrency")
+    if not (lock.get("group") if isinstance(lock, dict) else lock):
+        print(f"job {name} has no concurrency group of its own, so two land runs can each pass the behind check and both merge")
+    elif not isinstance(lock, dict) or lock.get("queue") != "max":
+        print(f"job {name} has a concurrency group without queue: max, so a third land run cancels the one that waits")
     for step in steps:
         if "actions/checkout" in str(step.get("uses", "")) and "ref" in (step.get("with") or {}):
             print(f"job {name} checks out another ref, so the write token can meet the pull request's code")
@@ -227,10 +230,14 @@ selftest() {
   red "a land job that does not require CI's success" "can land after a red run" "$tmp/v5c/land.yml"
   ok5_if="github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository"
   printf "on:\n  workflow_run:\n    workflows: [ci]\njobs:\n  land:\n    if: %s\n    steps:\n      - uses: actions/checkout@v7\n      - run: bash scripts/land-on-green.sh\n" "$ok5_if" > "$tmp/v5d/land.yml"
-  red "a land workflow with no concurrency group" "has no concurrency group" "$tmp/v5d/land.yml"
-  printf "on:\n  workflow_run:\n    workflows: [ci]\nconcurrency:\n  group: land\njobs:\n  land:\n    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'\n    steps:\n      - uses: actions/checkout@v7\n      - run: bash scripts/land-on-green.sh\n" > "$tmp/v5e/land.yml"
+  red "a land job with no concurrency group" "has no concurrency group" "$tmp/v5d/land.yml"
+  printf "on:\n  workflow_run:\n    workflows: [ci]\nconcurrency:\n  group: land\njobs:\n  land:\n    if: %s\n    steps:\n      - uses: actions/checkout@v7\n      - run: bash scripts/land-on-green.sh\n" "$ok5_if" > "$tmp/v5d/land.yml"
+  red "a land lock on the workflow, not on the job" "no concurrency group of its own" "$tmp/v5d/land.yml"
+  printf "on:\n  workflow_run:\n    workflows: [ci]\njobs:\n  land:\n    concurrency:\n      group: land\n    if: %s\n    steps:\n      - uses: actions/checkout@v7\n      - run: bash scripts/land-on-green.sh\n" "$ok5_if" > "$tmp/v5d/land.yml"
+  red "a land lock that keeps one waiting run" "without queue: max" "$tmp/v5d/land.yml"
+  printf "on:\n  workflow_run:\n    workflows: [ci]\njobs:\n  land:\n    concurrency:\n      group: land\n    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'\n    steps:\n      - uses: actions/checkout@v7\n      - run: bash scripts/land-on-green.sh\n" > "$tmp/v5e/land.yml"
   red "a land job with no fork guard" "does not skip a fork" "$tmp/v5e/land.yml"
-  printf "on:\n  workflow_run:\n    workflows: [ci]\nconcurrency:\n  group: land\njobs:\n  land:\n    if: %s\n    steps:\n      - uses: actions/checkout@v7\n      - run: bash scripts/land-on-green.sh\n" "$ok5_if" > "$tmp/ok5/land.yml"
+  printf "on:\n  workflow_run:\n    workflows: [ci]\njobs:\n  land:\n    concurrency:\n      group: land\n      queue: max\n    if: %s\n    steps:\n      - uses: actions/checkout@v7\n      - run: bash scripts/land-on-green.sh\n" "$ok5_if" > "$tmp/ok5/land.yml"
   BOOTSTRAP_REF_NEXT="$tmp/ref.md" BOOTSTRAP_REF_JAVA="$tmp/ref.md" lint_workflow "$tmp/ok5/land.yml" "$tmp/assets" \
     || { echo "selftest FAIL: a workflow_run land job from the default branch was rejected" >&2; exit 1; }
 
@@ -239,7 +246,7 @@ selftest() {
   if ! lint_workflow "$wf" "$tmp/assets"; then
     echo "selftest FAIL: compliant fixture was rejected" >&2; exit 1
   fi
-  echo "selftest OK: gate rejects a workflow that is not YAML, a missing shipped script, an uninstalled binary, an unverified release download, an uncopied bootstrap script, an uncopied data file, a missing bootstrap reference, an unmapped workflow, a variant that ships audit.yml without its script and a variant that ships the Claude settings without the hook's script, the land script on pull_request, a land job that checks out the pull request, does not require CI's success or skip a fork, and a land workflow with no concurrency group, each for its own reason; a workflow_run land job from the default branch, a compliant workflow and compliant settings pass"
+  echo "selftest OK: gate rejects a workflow that is not YAML, a missing shipped script, an uninstalled binary, an unverified release download, an uncopied bootstrap script, an uncopied data file, a missing bootstrap reference, an unmapped workflow, a variant that ships audit.yml without its script and a variant that ships the Claude settings without the hook's script, the land script on pull_request, a land job that checks out the pull request, does not require CI's success or skip a fork, and a land job with no concurrency group of its own or one that keeps a single waiting run, each for its own reason; a workflow_run land job from the default branch, a compliant workflow and compliant settings pass"
 }
 
 if [ "${1:-}" = "--selftest" ]; then
