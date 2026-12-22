@@ -2,7 +2,7 @@
 
 The atelier standard translated to Java. Same commitments (TDD with hand-written fakes, Clean Architecture with inward dependencies, errors as values, value types at trust boundaries, executable gates), expressed in Java 21+ idioms: records, sealed interfaces, constructor injection. The framework flavour is Quarkus (JAX-RS resources, Panache, Flyway, MicroProfile config); Spring translates one-to-one if a repo demands it, but do not mix the two.
 
-Pick this variant when the repo has a `pom.xml` (or `build.gradle`) and Java sources. The hard rules apply as translated below; rules 21 and 22 (design system) do not apply, a Java backend has no UI layer.
+Pick this variant when the repo has a `pom.xml` and Java sources. Maven only: every gate below is a Maven plugin or reads the pom, so a Gradle build is out of scope. The hard rules apply as translated below; rules 21 and 22 (design system) do not apply, a Java backend has no UI layer.
 
 ## Runtime and toolchain
 

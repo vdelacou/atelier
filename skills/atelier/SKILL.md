@@ -104,7 +104,7 @@ Beyond how code is written, what production-grade code must also carry. Each ref
 
 **Bun TypeScript script repo** (`references/bun-typescript.md`) if a single `src/main.ts` entry with `"module": "src/main.ts"`, or the `src/{domain,use-cases,infra,presenter,composition,test-helpers}` layout, or no Next.js, React, or Tailwind at all: CLIs, batch scripts, Firebase Admin jobs.
 
-**Java (Quarkus) repo** (`references/java-quarkus.md`) if `pom.xml` with sources under `src/main/java/**` (every Java gate is Maven: a Gradle build translates them by hand). The hard rules apply as translated by that reference's table (records and sealed types instead of the class ban, interfaces as ports, no Mockito, `./mvnw` only, JaCoCo and PIT for the gates); rules 21-22 do not apply.
+**Java (Quarkus) repo** (`references/java-quarkus.md`) if `pom.xml` with sources under `src/main/java/**` (Maven only: every Java gate is a Maven plugin or reads the pom, so a Gradle build is out of scope). The hard rules apply as translated by that reference's table (records and sealed types instead of the class ban, interfaces as ports, no Mockito, `./mvnw` only, JaCoCo and PIT for the gates); rules 21-22 do not apply.
 
 If the repo is brand-new, ask which variant the user wants before scaffolding.
 

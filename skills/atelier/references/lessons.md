@@ -191,7 +191,7 @@ A journal is read in full at every session start, so its size is paid on every s
 1. Report before any write: entry counts and sizes before and after, every verdict with its evidence, the full text of every rewrite and merge.
 2. Apply only what the user approves, by group or by number.
 3. Archive before removing. A file git does not track (the personal journal, an agent's own memory folder) is backed up before the first write, since git cannot restore it.
-4. Afterwards every entry of the old file is accounted for: kept, rewritten, merged into a named entry, archived, moved, or deleted as the twin of a named entry.
+4. Afterwards every entry of the old file is accounted for: kept, rewritten, merged into a named entry, archived, moved, deleted as the twin of a named entry, or deleted as noise with the test it failed.
 5. The pass lands in its own commits, sliced to the commit-size gate, each on the user's yes (rule 25).
 
 ## File starters
