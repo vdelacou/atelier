@@ -67,7 +67,8 @@ whole, not any single skill.
 - Java: `LayerRulesTest` rejects a class outside the five layers, an adapter that calls a use-case, a domain
   class that depends on anything but itself and the JDK, and every JDK class that opens a file by name. A
   path through a `shared` package, `new PrintWriter("x")` and an infra-to-use-case call all passed. Copy
-  the new file over the old one; a package outside the five layers needs a home before it is green.
+  the new file over the old one; a package outside the five layers needs a home before it is green. Ports
+  may be grouped by feature (`usecases.orders.ports`), and the domain may use `javax.crypto`.
 - Java: rule 4's PMD rules see `System.out::println` and `Throwable::printStackTrace`, and
   `check-no-suppressions.sh` rejects `@TestMethodOrder`, `@TestClassOrder` and `@Order` in test sources, one
   of which switched rule 36's random order off for its class.
