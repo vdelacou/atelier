@@ -91,8 +91,8 @@ tree. What binds work HERE is the authoring and process discipline below.
 - `bash scripts/eval-preflight.sh --selftest` (fast; CI, in the conformance grader job): a fake
   `claude` proves the preflight stops a pass on a 403, a transport error, a non-zero exit, another
   answer or a hang past its cap.
-- CI (`.github/workflows/ci.yml`) runs eight jobs on every push (frontmatter, the em-dash and
-  identity gates, the three smoke tests, each on Linux and on Windows in Git Bash, two
+- CI (`.github/workflows/ci.yml`) runs eight jobs on every push (frontmatter, the em-dash
+  gate, the three smoke tests, each on Linux and on Windows in Git Bash, two
   grader-selftest jobs (conformance with the selector,
   the judge and the eval preflight; review with distill and the reply probe), matrix drift with the citation,
   workflow-asset, staleness, host-check, isolation-guard and pin-advisory selftests, then a read of this repository's own host
@@ -129,8 +129,7 @@ one. The method of every gap closed since 2026-09-06, and the proofs that were g
 reason:
 - **Probe before doctrine.** Take the enforcement claim (the SKILL.md table of what applies where,
   a rule's "lint-enforced", a reference's "the check is") and run it on the real toolchain in a
-  scratch tree, one violation per rule, the smoke fixture trees included (their one-word git names
-  shaped rule 26's gate). A tool's rule with the right name can fire on nothing (PMD's
+  scratch tree, one violation per rule, the smoke fixture trees included. A tool's rule with the right name can fire on nothing (PMD's
   `AvoidPrintStackTrace`), ArchUnit fails an empty layer unless `withOptionalLayers(true)`, and for
   toolchain behaviour the smoke test outranks the docs.
 - **The closure**: a canon sub-concept if missing, a hard rule if missing, the gate in its family's

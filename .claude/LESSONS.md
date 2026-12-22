@@ -2,6 +2,12 @@
 
 Journal of mistakes, decisions, and gotchas for this repo, newest first. Append-only between compaction passes: supersede a decision with a newer `[decision]`; only an approved compaction pass rewrites or retires entries, into `.claude/lessons.archive.md`. Format and triggers: `skills/atelier/references/lessons.md`.
 
+## [decision] 2026-12-22 | rule 26 protects clients and private people only, and its gate is gone
+
+The owner found rule 26 more trouble than it was worth. It banned the author's own name and company in files, which open source does on purpose, and its gate had grown to 151 lines, three modes, a visibility file and a secret that was never set here, so CI had never checked a client's name. The rule now says: never add a client's name, or a private person's name or contact details, unless the user asked. `check-identity.sh` and its wiring are deleted, and canon 13.5 is narrowed to match. Accepted loss: nothing automatic catches a client name written by accident. This supersedes the 2026-10-18 public/private split and the 2026-12-21 `--history` entry.
+
+Rule for next time: before growing a gate, name the harm it prevents and check that the gate can see it. A gate that blocks harmless cases and misses the harmful one is removed, not extended.
+
 ## [decision] 2026-12-21 | the one --history identity hit in this repo stays; no rewrite
 
 `check-identity.sh --history` reports exactly one hit here: the owner's work address on an added line of `.claude/LESSONS.md` in f442472, removed at the tip by 430c740. The owner chose not to scrub it. The same address is public as the author of most commits, which rule 26 allows; a forced rewrite would not unpublish it (GitHub keeps old commits reachable by hash and through merged pull request refs until a support purge), and it would re-hash every later commit and tag and orphan the matrix's `@430c740` citations.
