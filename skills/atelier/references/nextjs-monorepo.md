@@ -66,7 +66,7 @@ This reference describes two shapes that share the same toolchain: the **static 
     "prepare": "simple-git-hooks"
   },
   "simple-git-hooks": {
-    "pre-commit": "bash scripts/check-package-json.sh && bash scripts/check-identity.sh && bash scripts/check-disciplines.sh && bun run --filter <package-name> test && bun run --filter <package-name> lint",
+    "pre-commit": "bash scripts/check-package-json.sh && bash scripts/check-disciplines.sh && bun run --filter <package-name> test && bun run --filter <package-name> lint",
     "commit-msg": "bunx --yes commitlint --edit $1"
   }
 }
@@ -74,7 +74,7 @@ This reference describes two shapes that share the same toolchain: the **static 
 
 Activate hooks after install: `bun run prepare`.
 
-**This variant's hook mechanism is `simple-git-hooks`** (gate 2 first, `scripts/check-package-json.sh` copied from the skill's `assets/`: no `"latest"`, no foreign lockfile, no `scripts` entry calling `node`, `npm`, `npx`, `pnpm`, `yarn` or `vite`, rules 5 and 19; then the identity gate and the discipline wrapper, rules 26, 27, 29, 30; then test + lint per package, commitlint on the message). The `.githooks/pre-commit` fast-gate hook from `references/workflow.md` belongs to the Bun-script variant, never install both: `core.hooksPath` and `simple-git-hooks` overwrite each other. The commit-size and gitleaks gates are portable here if wanted; the coverage and mutation gates are not (see SKILL.md, "What applies where").
+**This variant's hook mechanism is `simple-git-hooks`** (gate 2 first, `scripts/check-package-json.sh` copied from the skill's `assets/`: no `"latest"`, no foreign lockfile, no `scripts` entry calling `node`, `npm`, `npx`, `pnpm`, `yarn` or `vite`, rules 5 and 19; then the discipline wrapper, rules 27, 29, 30; then test + lint per package, commitlint on the message). The `.githooks/pre-commit` fast-gate hook from `references/workflow.md` belongs to the Bun-script variant, never install both: `core.hooksPath` and `simple-git-hooks` overwrite each other. The commit-size and gitleaks gates are portable here if wanted; the coverage and mutation gates are not (see SKILL.md, "What applies where").
 
 ## Package `package.json`
 
@@ -658,7 +658,7 @@ lockfile: the commit messages over the pushed range (`scripts/check-commit-messa
 variant's range logic, with commitlint as its validator: the hook's own grammar, one grammar per
 variant, canon 1.3), the commit-size gate per commit (`scripts/check-commit-range.sh`),
 gate 2 over every manifest (`scripts/check-package-json.sh`, rules 5 and 19), gitleaks over the full
-history, the identity gate and the discipline wrapper over the whole tree (`--all`), then
+history, the discipline wrapper over the whole tree (`--all`), then
 `bun run --filter '*' test`, `lint`, `typecheck` and `build`, the README's Verify block
 (`scripts/check-docs.sh`), and the bundle budget on
 each `packages/*/out` (`scripts/check-bundle-size.sh`, `BUDGET_KB` in the workflow's `env`, canon 17.7).
@@ -686,7 +686,6 @@ cp <skill>/assets/branches.yml          .github/workflows/branches.yml   # rule 
 cp <skill>/assets/check-package-json.sh  scripts/check-package-json.sh
 cp <skill>/assets/check-bundle-size.sh   scripts/check-bundle-size.sh
 cp <skill>/assets/check-docs.sh          scripts/check-docs.sh
-cp <skill>/assets/check-identity.sh      scripts/check-identity.sh   # rule 26; a private repository also commits .github/visibility reading private, and the gate then warns
 cp <skill>/assets/check-disciplines.sh   scripts/check-disciplines.sh
 cp <skill>/assets/check-pii-channels.sh  scripts/check-pii-channels.sh
 cp <skill>/assets/check-io-deadlines.sh  scripts/check-io-deadlines.sh
@@ -886,7 +885,7 @@ This module-level singleton is the **sanctioned rule-4 exception** for this vari
 2. `bun init -y`, then replace `package.json` with the skeleton above (rename `name`).
 3. Create `tsconfig.json`, `eslint.config.mjs`, `postcss.config.mjs`, and `next.config.ts` with the blocks above.
 4. Create `.vscode/settings.json` and `.vscode/extensions.json` at the repo root if not present.
-5. From repo root: copy `assets/gitattributes` to `.gitattributes` (LF on every machine), then the CI workflows and their scripts as the CI section above shows (`assets/ci-next.yml` to `.github/workflows/ci.yml`, `assets/audit.yml` to `.github/workflows/audit.yml`; `check-skill-pin.sh`, `check-commit-range.sh`, `check-commit-messages.sh`, `check-package-json.sh`, `check-docs.sh`, `check-identity.sh`, `check-disciplines.sh` with `check-pii-channels.sh`, `check-io-deadlines.sh` and `check-data-lifecycle.sh`, `check-bundle-size.sh` to `scripts/`, `chmod +x`; gate 2 is what the hook calls first), then `bun install`, then `bun run prepare` to install git hooks.
+5. From repo root: copy `assets/gitattributes` to `.gitattributes` (LF on every machine), then the CI workflows and their scripts as the CI section above shows (`assets/ci-next.yml` to `.github/workflows/ci.yml`, `assets/audit.yml` to `.github/workflows/audit.yml`; `check-skill-pin.sh`, `check-commit-range.sh`, `check-commit-messages.sh`, `check-package-json.sh`, `check-docs.sh`, `check-disciplines.sh` with `check-pii-channels.sh`, `check-io-deadlines.sh` and `check-data-lifecycle.sh`, `check-bundle-size.sh` to `scripts/`, `chmod +x`; gate 2 is what the hook calls first), then `bun install`, then `bun run prepare` to install git hooks.
 6. Create `src/lib/utils/logger.ts`.
 7. Set up `app/globals.css` for Tailwind v4.
 8. Lay out `src/components/{atoms,molecules,organisms}/`, `src/page/`, `src/lib/`, `src/config/`, `src/types/`.
