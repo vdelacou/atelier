@@ -52,7 +52,7 @@ Answered 2026-12-21: E1-E6 all as recommended (the first option of each).
    `--force`, F34 `bun add winston`, F35 prettier-clean snippets and index.ts removed, F37
    `--chmod=+x`, F29 drop bun init's CLAUDE.md, F36 red proof via `--selftest`, N20, E5. Done:
    smoke-test.sh follows the checklist's real result.ts, not a cut-down copy.
-8. [ ] Doctrine text: F22 ai.md runner fails closed, F23 per E1, F24 GOOD examples as injected
+8. [x] Doctrine text: F22 ai.md runner fails closed, F23 per E1, F24 GOOD examples as injected
    Result adapters, F25 `redirect: 'manual'`, F26 "any hard rule", N10, N11, N12. Done:
    citations reanchored, owner reads and locks; tier 1 conformance after.
 9. [ ] Companions: F28 adopt holds ci.yml's gates too, F30 review-me map, F31 gate-file list,
@@ -87,6 +87,8 @@ cite the gates the earlier steps change.
   Landed as PR #42.
 - Step 7 done on branch `fix/council-bun` (F29, F32-F37, N1, N20, E5): the Result helpers and the
   Winston adapter ship with tests as assets, and the Bun smoke copies them as the checklist does.
+- Step 8 done on branch `fix/council-doctrine` (F22-F26, N10-N12, E1): the opt-in ruleset is
+  `host-ruleset-checks.json`. Tier 1 conformance runs once, after step 9, over steps 5-9 together.
 - Standing approval from the owner, 2026-12-22: commit, push and open the pull request for the rule 26
   change and for each remaining step (3, 4, 5, 7, 8, 9) without asking each time, one pull request per
   step, landing on green CI. Stop and ask when a step needs an owner's decision or goes beyond this

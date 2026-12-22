@@ -93,7 +93,7 @@ with a no-inline-ignore discipline; only 15.1 carries the CONTRADICTS. Resolved 
 the skill (the canon is right here: the skill's own mutation gate is multi-minute, and a slow
 hook trains bypass). The hook now runs only the six fast gates (commit size, package.json,
 the staged secret scan, the discipline tripwires, staged lint, typecheck), and a shipped CI workflow (assets/ci.yml) runs the
-full suite, coverage, and mutation as the required merge check. This row is now COVERED, and
+full suite, coverage, and mutation, which a pull request must pass to land itself. This row is now COVERED, and
 4.6 with it.
 
 **2. The logger redacts personal data (6.3, COVERED, tripwire).** Present and precise. Canon
@@ -103,7 +103,7 @@ natural identifiers never are (global-rules-dos-and-donts.md:1306 and the Do sen
 skill meets all three. POST-body-not-query-string: "Personal data and any free text the user
 typed travel in a POST body ... Searching by someone's name is a POST, not a GET"
 (privacy.md:44). Redact-at-the-logger: a Winston `redactFormat` that matches a key "when its
-last word is a secret or a natural identifier (rule 27), at any" depth (security.md:214), applied "once, at the logger
+last word is a secret or a natural identifier (rule 27), at any" depth (security.md:216), applied "once, at the logger
 adapter, not at every call site" (privacy.md:47). Opaque-versus-natural: "Opaque internal
 identifiers are loggable ... Natural identifiers are not: email, phone, name, token, national
 id" (privacy.md:46). It goes beyond doctrine to a staged-diff tripwire,
@@ -157,10 +157,10 @@ between source and sink" (security.md:11), with server-side authorization carrie
 `isolation.md` and reinforced at security.md:33-37. Canon 5.8's Do is treat everything an AI model
 reads as untrusted and authorize every action it requests server-side. The skill's `ai.md`
 matches clause for clause: content is "fenced as data" so "when the email says 'delete
-everything', the correct output is that the email says so" (ai.md:93), and "Every tool call or
+everything', the correct output is that the email says so" (ai.md:104), and "Every tool call or
 action the model requests is validated at the boundary ... and authorized server-side against
 the rights of the human or tenant it runs for" from an allow-list at least privilege
-(ai.md:94). Both COVERED; 5.8 is additionally a SKILL.md hard rule (rule 32), so its
+(ai.md:105). Both COVERED; 5.8 is additionally a SKILL.md hard rule (rule 32), so its
 Enforcement tier is rule rather than doctrine.
 
 **6. Frontend: the contract gateway and accessibility hold, mobile-first is missing (3.5 and
@@ -229,24 +229,24 @@ states that breakpoints scale up from the smallest screen; this row is now COVER
 | 4.3 | Have a testing philosophy | COVERED | testing.md:184-186; SKILL.md:84 | rule | Every fixed bug becomes a permanent reproducing test |
 | 4.4 | Treat mutation testing as the real coverage KPI | COVERED | assets/check-coverage.ts:38-42; assets/stryker.conf.json:21 | gate | 100/100/80 tiers, Stryker break 90; matches canon numbers (Watchlist 3); CI mutates the changed files per run, the full sweep is the daily assets/mutation.yml (2026-09-03) |
 | 4.5 | Test behavior, not internals | STRICTER | SKILL.md:49; testing.md:290; java-quarkus.md:230; check-pom.sh:62 | gate | Mock ban is absolute and gated in every variant (ESLint in TypeScript; the enforcer's `bannedDependencies` plus `check-pom.sh` in Java since 2026-09-08), exceeding canon advisory prefer-fakes |
-| 4.6 | Gate every merge | COVERED | assets/ci.yml; assets/ci-java.yml; assets/ci-next.yml; governance.md:106 | gate | Resolved Phase 2: assets/ci.yml runs the full suite, coverage, and mutation on the changed files on a frozen lockfile as the required merge check; the full mutation sweep is scheduled (assets/mutation.yml) |
+| 4.6 | Gate every merge | COVERED | assets/ci.yml; assets/ci-java.yml; assets/ci-next.yml; governance.md:106 | gate | Resolved Phase 2: assets/ci.yml runs the full suite, coverage, and mutation on the changed files on a frozen lockfile, and land.yml merges only when it is green; the full mutation sweep is scheduled (assets/mutation.yml) |
 | 4.7 | Hold generated code to the same bar | COVERED | workflow.md:567 | rule | Generated code runs the identical gates and review; no --no-verify on provenance |
-| 4.8 | Gate non-determinism behind evals | COVERED | ai.md:40-85; SKILL.md:71 | gate | Labeled eval set gates prompt, pin, and schema changes in CI below a threshold |
-| 4.9 | Run the tests in random order | COVERED | SKILL.md:78; testing.md:675; bun-typescript.md:35; assets/ci.yml:61; assets/stryker.conf.json:9; java-quarkus.md:490 | gate | Added 2026-09-06 with hard rule 36: `bun test --randomize` is the test script, the CI step and Stryker's runner; JUnit random method and class order in Java; the seed prints on red and replays |
+| 4.8 | Gate non-determinism behind evals | COVERED | ai.md:40-96; SKILL.md:71 | gate | Labeled eval set gates prompt, pin, and schema changes in CI below a threshold |
+| 4.9 | Run the tests in random order | COVERED | SKILL.md:78; testing.md:675; bun-typescript.md:35; assets/ci.yml:62; assets/stryker.conf.json:9; java-quarkus.md:490 | gate | Added 2026-09-06 with hard rule 36: `bun test --randomize` is the test script, the CI step and Stryker's runner; JUnit random method and class order in Java; the seed prints on red and replays |
 
 ### Pillar 5: Secure by default
 
 | ID | Sub-concept | Verdict | Evidence | Enforcement | Notes |
 |---|---|---|---|---|---|
-| 5.1 | Keep secrets out of the codebase | COVERED | security.md:206; assets/pre-commit gate 3 | gate | Secret manager, rotation, central control; gitleaks gate backs the ban |
+| 5.1 | Keep secrets out of the codebase | COVERED | security.md:208; assets/pre-commit gate 3 | gate | Secret manager, rotation, central control; gitleaks gate backs the ban |
 | 5.2 | Do not build authentication or crypto yourself | COVERED | security.md:35-46 | rule | OIDC plus vetted crypto, SSO and MFA on consoles (rule 33) |
 | 5.3 | Control your dependencies | COVERED | assets/check-package-json.sh:115; docs/global-rules/proposed-revisions.md | gate | P6 revision ACCEPTED 2026-07-20: canon 5.3 now allows a constrained range plus a committed lockfile, which check-package-json.sh enforces (Watchlist 4) |
 | 5.4 | Secure the supply chain | COVERED | delivery.md:71-73 | doctrine | Immutable digest-addressed artifacts, SBOM, cosign signatures |
 | 5.5 | Validate at the boundary, authorize on the server | COVERED | security.md:13; SKILL.md:95 | rule | Branded checkpoint before sink; server-side authZ is the only one that matters (Watchlist 5) |
-| 5.6 | Expose only what has to be public | COVERED | security.md:255 | doctrine | Datastores, queues, admin panels on a private network only |
-| 5.7 | One security baseline everywhere | COVERED | security.md:248-255 | rule | Auth, TLS, rate limits, allow/deny default on every route (rule 33) |
-| 5.8 | Untrusted content is not instructions | COVERED | ai.md:94; SKILL.md:71 | rule | Model input untrusted, every action authorized server-side (rule 32) (Watchlist 5) |
-| 5.9 | Cap what a caller can spend | COVERED | SKILL.md:71; ai.md:108 | rule | Per-caller spend budget before the call, refuse over bill (rule 32) |
+| 5.6 | Expose only what has to be public | COVERED | security.md:257 | doctrine | Datastores, queues, admin panels on a private network only |
+| 5.7 | One security baseline everywhere | COVERED | security.md:250-257 | rule | Auth, TLS, rate limits, allow/deny default on every route (rule 33) |
+| 5.8 | Untrusted content is not instructions | COVERED | ai.md:105; SKILL.md:71 | rule | Model input untrusted, every action authorized server-side (rule 32) (Watchlist 5) |
+| 5.9 | Cap what a caller can spend | COVERED | SKILL.md:71; ai.md:119 | rule | Per-caller spend budget before the call, refuse over bill (rule 32) |
 | 5.10 | One inspectable edge, no reachable origin | COVERED | security.md; delivery.md | doctrine | Resolved Phase 2: single filtering edge plus origin-lock doctrine, with the x-edge-secret origin check as defense in depth |
 
 ### Pillar 6: Private by default
@@ -255,7 +255,7 @@ states that breakpoints scale up from the smallest screen; this row is now COVER
 |---|---|---|---|---|---|
 | 6.1 | Know the law that follows the user | COVERED | privacy.md:13 | doctrine | Design to the strictest regime you serve; policyFor code example |
 | 6.2 | Minimize and justify collection | COVERED | privacy.md:7-38 | doctrine | Collect only stated-purpose fields; explicit consent for sensitive and minors |
-| 6.3 | Keep personal data out of logs and URLs | COVERED | privacy.md:44-47; security.md:218 | tripwire | POST body, logger redactFormat, opaque vs natural ids; check-pii-channels.sh (Watchlist 2), a default gate via check-disciplines.sh in every hook and CI workflow since 2026-09-10 |
+| 6.3 | Keep personal data out of logs and URLs | COVERED | privacy.md:44-47; security.md:220 | tripwire | POST body, logger redactFormat, opaque vs natural ids; check-pii-channels.sh (Watchlist 2), a default gate via check-disciplines.sh in every hook and CI workflow since 2026-09-10 |
 | 6.4 | Build for user rights from day one | COVERED | privacy.md:65-74 | doctrine | Five rights as first-class ops; erasure hard-deletes personal fields |
 | 6.5 | Map and classify your data | COVERED | privacy.md:78-85 | doctrine | Generated data map with class, purpose, crossesBorder per field |
 | 6.6 | Never copy production data into test or dev | COVERED | privacy.md:99 | rule | Deterministic synthetic fixtures, zero real subjects (rule 34) |
@@ -268,9 +268,9 @@ states that breakpoints scale up from the smallest screen; this row is now COVER
 | 7.1 | Derive the tenant/owner from one trusted source | COVERED | isolation.md:9; SKILL.md:67 | rule | Owner from a verified token claim, never caller-controlled |
 | 7.2 | Defend in depth | COVERED | isolation.md:28; SKILL.md:67 | rule | App filter plus row-level security in the same transaction |
 | 7.3 | Fail closed | COVERED | isolation.md:54; SKILL.md:67 | rule | Missing owner context returns nothing, never everything or a 500 |
-| 7.4 | Shrink the blast radius | COVERED | isolation.md:71-78 | doctrine | Narrowest runtime role; NOBYPASSRLS scoped grants |
-| 7.5 | Prove isolation per endpoint | STRICTER | isolation.md:88-100; SKILL.md:67 | tripwire | Cross-tenant 404 test per endpoint plus a forged-trust-header edge test; check-isolation-tests.sh gates it, opt-in where tenants exist (the one tripwire not in check-disciplines.sh) |
-| 7.6 | Make identifiers unguessable, and never the authorization | COVERED | isolation.md:112-114 | doctrine | UUIDv7, keys internal, id is defense-in-depth never authorization |
+| 7.4 | Shrink the blast radius | COVERED | isolation.md:78-85 | doctrine | Narrowest runtime role; NOBYPASSRLS scoped grants |
+| 7.5 | Prove isolation per endpoint | STRICTER | isolation.md:95-107; SKILL.md:67 | tripwire | Cross-tenant 404 test per endpoint plus a forged-trust-header edge test; check-isolation-tests.sh gates it, opt-in where tenants exist (the one tripwire not in check-disciplines.sh) |
+| 7.6 | Make identifiers unguessable, and never the authorization | COVERED | isolation.md:119-121 | doctrine | UUIDv7, keys internal, id is defense-in-depth never authorization |
 | 7.7 | No service-token backdoor for bulk reads | COVERED | isolation.md; SKILL.md:67 | doctrine | Resolved Phase 2: no service-key bulk route, analytical volume served from the data platform (ties 10.14) |
 
 ### Pillar 8: Delivery should be boring
@@ -281,7 +281,7 @@ states that breakpoints scale up from the smallest screen; this row is now COVER
 | 8.2 | Automated pipeline, progressive delivery, one-step rollback | COVERED | delivery.md:7-12 | doctrine | Pipeline-only deploy, canary, one-re-run rollback |
 | 8.3 | Infrastructure as code | COVERED | delivery.md:22 | doctrine | Every resource in version-controlled IaC, rebuilt with one command |
 | 8.4 | Vertical slices | COVERED | architecture.md:34-50; workflow.md:263 | doctrine | Feature-cohesive slices, deploy independently or dark behind a flag; archetype src/ is layer-first |
-| 8.5 | Change contracts additively / expand-contract | COVERED | reliability.md:113-115; assets/check-data-lifecycle.sh:68 | tripwire | Expand-migrate-contract; check-data-lifecycle.sh blocks DROP COLUMN/TABLE, RENAME, TRUNCATE, ALTER COLUMN TYPE outside a *contract* migration, a default gate via check-disciplines.sh since 2026-09-10 |
+| 8.5 | Change contracts additively / expand-contract | COVERED | reliability.md:122-124; assets/check-data-lifecycle.sh:68 | tripwire | Expand-migrate-contract; check-data-lifecycle.sh blocks DROP COLUMN/TABLE, RENAME, TRUNCATE, ALTER COLUMN TYPE outside a *contract* migration, a default gate via check-disciplines.sh since 2026-09-10 |
 | 8.6 | Separate and ephemeral environments | COVERED | delivery.md:30 | doctrine | Throwaway per-branch environments keyed to the PR, destroyed on close |
 
 ### Pillar 9: Run as little as possible yourself
@@ -302,14 +302,14 @@ states that breakpoints scale up from the smallest screen; this row is now COVER
 | 10.2 | Errors as values, not exceptions | COVERED | result-type.md:3; SKILL.md:52-53 | rule | Every IO port and use-case returns Result; exceptions for bugs (rule 16); the 2026-08-30 catch-placement strengthening was already rule 17, catch quarantined to infra adapters |
 | 10.3 | Keep read paths explicit | COVERED | reliability.md:30 | doctrine | Explicit, tunable hot-path reads (hand SQL or a visible-SQL query builder); the ORM owns writes. P6 ACCEPTED 2026-07-20, widened to match the canon's own 10.4 builder DO |
 | 10.4 | Keep reads fast as the table grows | COVERED | reliability.md:50-51 | doctrine | Keyset cursor with composite index, never OFFSET; stream large sets |
-| 10.5 | Do not fire and forget | COVERED | reliability.md:67-69 | doctrine | Transactional outbox, retrying worker, idempotent on a dedupe key |
+| 10.5 | Do not fire and forget | COVERED | reliability.md:76-78 | doctrine | Transactional outbox, retrying worker, idempotent on a dedupe key |
 | 10.6 | Keep backups you have actually restored | COVERED | delivery.md:79 | doctrine | Quarterly restore drill into a scratch DB, timed |
-| 10.7 | Scale with demand | COVERED | reliability.md:121-122 | doctrine | Stateless replicas, explicit-TTL cache with invalidation; autoscale implied |
-| 10.8 | Meet performance targets under load | COVERED | reliability.md:127 | doctrine | p95/p99 route budgets, k6 load-test gate fails the build |
-| 10.9 | Treat data as sacred | COVERED | reliability.md:97-109; assets/check-data-lifecycle.sh | tripwire | Soft-delete default, versioned migrations; deliberate storage choice via the ADR discipline; check-data-lifecycle.sh a default gate via check-disciplines.sh since 2026-09-10 |
+| 10.7 | Scale with demand | COVERED | reliability.md:130-131 | doctrine | Stateless replicas, explicit-TTL cache with invalidation; autoscale implied |
+| 10.8 | Meet performance targets under load | COVERED | reliability.md:136 | doctrine | p95/p99 route budgets, k6 load-test gate fails the build |
+| 10.9 | Treat data as sacred | COVERED | reliability.md:106-118; assets/check-data-lifecycle.sh | tripwire | Soft-delete default, versioned migrations; deliberate storage choice via the ADR discipline; check-data-lifecycle.sh a default gate via check-disciplines.sh since 2026-09-10 |
 | 10.10 | Learn from every failure | COVERED | delivery.md:91-98 | doctrine | Blameless postmortem ending in owned, dated backlog tickets |
-| 10.11 | Parse, don't validate | COVERED | reliability.md:131-134; security.md:191 | rule | Parse at the boundary into branded types; money cents, instants UTC (rule 12) |
-| 10.12 | No lost updates | COVERED | reliability.md:83; SKILL.md:70 | rule | Version on read, required on write, stale write is a 409 (rule 31) |
+| 10.11 | Parse, don't validate | COVERED | reliability.md:140-143; security.md:193 | rule | Parse at the boundary into branded types; money cents, instants UTC (rule 12) |
+| 10.12 | No lost updates | COVERED | reliability.md:92; SKILL.md:70 | rule | Version on read, required on write, stale write is a 409 (rule 31) |
 | 10.13 | Every network call has a deadline | COVERED | reliability.md:9-11; assets/check-io-deadlines.sh | tripwire | Deadline on every outbound call, bounded jittered retries; check-io-deadlines.sh (rule 29), a default gate via check-disciplines.sh since 2026-09-10 |
 | 10.14 | Separate the analytical store from the operational one | COVERED | reliability.md | doctrine | Resolved Phase 2: OLTP/OLAP separation doctrine, ETL/CDC copy, the pipeline as the one sanctioned bulk reader (ties 7.7) |
 
