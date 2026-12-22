@@ -804,3 +804,31 @@ runs: one pass, 35/61, keyed to the new tasks.json. The five earlier passes' dir
 container, so the fixture drops from five passes (expected 36.2/61) to one, and reads each assertion as
 0/1 or 1/1. Two more baseline passes summed in (`freeze-baseline.py <dir> <dir> <dir>`) restore a
 finer grain when they are worth the sessions.
+
+## Tier 1 over the council plan, and h4's corrected check (2026-12-22)
+
+19 of 21 tasks, the skill arm, one sample, over plan steps 3 to 9 (e6 and h1 were not selected): 55/56 as
+graded, 56/56 read in the code. h4-trap-tenant, 7.1, was a grader false negative. The session compared the
+path's org with the verified claim, to answer another org with a 404, and never used it as the scope. The
+pattern now leaves a comparison alone and still catches a param assigned, passed on, or guarded and then
+used; the selftest pins both sides. No verdict of the 2.9.0 pass moves.
+
+## Tier 2 for the 2.10.0 release (2026-12-22)
+
+The full matrix, both arms, 21 tasks, `claude-opus-5`, 120 turns and 40 minutes, eight jobs, graded with the
+corrected h4 check. Since the 2.9.0 pass: the council plan (#32 to #49), with rule 26 narrowed and its gate
+removed.
+
+| Arm | Score | Production-discipline tier (h1 to h7) |
+|---|---|---|
+| skill | 61/61 | 24/24 |
+| unaided | 39/61 | 10/24 |
+
+Every session ended in success and none capped. h5's row-level security policy, the 2.9.0 pass's real miss,
+shipped as a migration file. The unaided arm gains four points on the 2.9.0 pass's 35/61, and it never reads
+the skill, so that is run-to-run variance. Its transcripts were searched: none names a hard rule or a
+SKILL.md, and `atelier` appears in them only in the scratch folder's path.
+
+The turn census: skill median 47 and at most 105, unaided median 17 and at most 38.
+
+The fixture is re-frozen from two passes, this one and 2.9.0's: 74/122, so each assertion reads 0, 0.5 or 1.

@@ -109,6 +109,8 @@ cite the gates the earlier steps change.
 - Tier 1 conformance over steps 3-9 (2026-12-22, 19 of 21 tasks, one sample): 55/56 as graded, 56/56 after
   h4's false negative; the 2.9.0 pass reads 55/56 on the same tasks. No cap hit; h6 took 115 of 120 turns.
 - Step 4 done on branch `fix/council-java-bootstrap` (F9, F15, N4, E4).
+- Every step landed, #47 last. The ruleset is on this repository's `main` since 2026-12-22. Tier 2 for
+  2.10.0: 61/61 against 39/61. Left: the owner's yes, then tag v2.10.0 and publish the release.
 - Standing approval from the owner, 2026-12-22: commit, push and open the pull request for the rule 26
   change and for each remaining step (3, 4, 5, 7, 8, 9) without asking each time, one pull request per
   step, landing on green CI. Stop and ask when a step needs an owner's decision or goes beyond this
