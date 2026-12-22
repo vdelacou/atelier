@@ -405,7 +405,7 @@ If the user explicitly says "always capture X kind of thing", treat that as a st
 
 The lessons files capture what is specific to THIS codebase, THIS team, THIS deployment. They do not re-state universal engineering principles from atelier's other references.
 
-When a lesson directly contradicts a general atelier default (a tunable threshold, a preferred tool, a reference's advice), the lesson wins for this repo only; it never overrides hard rules 1-37 or the two confirmation gates, and a lesson that would is surfaced to the user instead of applied. State the contradiction once in the entry, so future Claude understands why the local rule overrides the global one.
+When a lesson directly contradicts a general atelier default (a tunable threshold, a preferred tool, a reference's advice), the lesson wins for this repo only; it never overrides any hard rule or the two confirmation gates, and a lesson that would is surfaced to the user instead of applied. State the contradiction once in the entry, so future Claude understands why the local rule overrides the global one.
 
 ## Harvesting lessons as an audit source
 

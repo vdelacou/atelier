@@ -217,29 +217,32 @@ return ok({ published, errored });
 The pre-Result `withRetry(() => port.call())` retried on thrown exceptions. After the migration, ports do not throw, so the retry path is dead code. Replace it with a Result-aware retry that branches on the error `kind`.
 
 ```ts
-// src/domain/utilities/retry-on-err.ts
-export type RetryOpts = { readonly maxAttempts: number; readonly baseDelayMs: number; readonly jitter?: boolean };
+// src/domain/utilities/retry-on-err.ts: pure, so the wait and the randomness come in as arguments
+import type { Result } from '../result.ts';
 
-export const retryOnErr = async <T, E>(
-  fn: () => Promise<Result<T, E>>,
-  shouldRetry: (error: E) => boolean,
-  opts: RetryOpts
-): Promise<Result<T, E>> => {
+export type RetryOpts = {
+  readonly maxAttempts: number;
+  readonly baseDelayMs: number;
+  readonly sleep: (ms: number) => Promise<void>;
+  readonly random: () => number; // 0 to 1; jitters each wait, since synchronized retries stampede a struggling dependency
+};
+
+export const retryOnErr = async <T, E>(fn: () => Promise<Result<T, E>>, shouldRetry: (error: E) => boolean, opts: RetryOpts): Promise<Result<T, E>> => {
   let last: Result<T, E> = await fn();
   for (let attempt = 1; attempt < opts.maxAttempts; attempt += 1) {
     if (last.ok || !shouldRetry(last.error)) return last;
-    const backoff = opts.baseDelayMs * 2 ** (attempt - 1);
-    await sleep(opts.jitter === false ? backoff : backoff * (0.5 + Math.random())); // jittered by default: synchronized retries stampede a struggling dependency
+    await opts.sleep(opts.baseDelayMs * 2 ** (attempt - 1) * (0.5 + opts.random()));
     last = await fn();
   }
   return last;
 };
 
-// usage: retry only on rate-limited, never on unauthorized
+// usage: retry only on rate-limited, never on unauthorized. Composition passes Bun.sleep and Math.random
+// as deps.clock; a test passes a sleep that records its waits and a fixed random, and runs in no time.
 const refreshed = await retryOnErr(
   () => deps.tokens.refresh(current),
   (e) => e.kind === 'rate-limited',
-  { maxAttempts: 3, baseDelayMs: 500 }
+  { maxAttempts: 3, baseDelayMs: 500, ...deps.clock }
 );
 ```
 

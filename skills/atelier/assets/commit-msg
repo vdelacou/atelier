@@ -38,8 +38,8 @@ msg_file="$1"
 # The header is the first line that is neither a comment nor blank.
 header=$(grep -vE '^[[:space:]]*#' "$msg_file" | grep -vE '^[[:space:]]*$' | head -n 1 || true)
 
-# The @commitlint/config-conventional type set, keep in lockstep with the
-# Next.js variant so both enforce the same contract.
+# The @commitlint/config-conventional type set and header length, kept in lockstep with the
+# Next.js variant. commitlint is stricter on one point: it also refuses a capitalised subject.
 types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
 max_len=100
 
