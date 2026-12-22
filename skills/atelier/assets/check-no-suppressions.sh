@@ -21,9 +21,10 @@
 #   // CHECKSTYLE:OFF        Checkstyle (and CHECKSTYLE.OFF)
 #   // noinspection          IntelliJ
 #
-#   @TestMethodOrder, @TestClassOrder, @Order   in test sources: a class that fixes its own
-#                            order opts out of the random one (rule 36), and an order-dependent
-#                            suite then stays green under every seed
+#   @TestMethodOrder, @TestClassOrder   in test sources: a class that fixes its own order opts
+#                            out of the random one (rule 36), and an order-dependent suite then
+#                            stays green under every seed. @Order alone passes: it ranks JUnit
+#                            extensions, and moves no test without one of these two
 #
 # Test code is in scope too: rule 15 has no test carve-out (a suppressed test
 # is a suppressed finding). The fix is never the comment: refactor, or change
@@ -63,9 +64,9 @@ if [ -n "$hits" ]; then
 fi
 
 # Rule 36: the two orderers in junit-platform.properties are defaults, so one annotation switches
-# them off for its class, in silence. Production code may carry another library's @Order.
+# them off for its class, in silence.
 ordered=$(all_lines | { grep -E '^([^:]*/)?src/test/' || true; } \
-  | { grep -E '@[[:space:]]*([A-Za-z_$][A-Za-z0-9_$]*[[:space:]]*\.[[:space:]]*)*(TestMethodOrder|TestClassOrder|Order)\b' || true; })
+  | { grep -E '@[[:space:]]*([A-Za-z_$][A-Za-z0-9_$]*[[:space:]]*\.[[:space:]]*)*(TestMethodOrder|TestClassOrder)\b' || true; })
 if [ -n "$ordered" ]; then
   echo "  ╳ a test fixes its own order; each test builds what it needs and runs in any order (rule 36):" >&2
   echo "$ordered" | sed 's/^/    /' >&2

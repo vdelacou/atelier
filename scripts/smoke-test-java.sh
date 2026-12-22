@@ -1077,12 +1077,16 @@ expect_red "(rule 36)" "check-no-suppressions.sh blocks a staged @TestMethodOrde
 expect_red "(rule 36)" "check-no-suppressions.sh --all blocks @TestMethodOrder (rule 36)" bash scripts/check-no-suppressions.sh --all
 git rm -q --cached src/test/java/com/example/app/domain/FixedOrderTest.java
 rm src/test/java/com/example/app/domain/FixedOrderTest.java
-printf 'package com.example.app.domain;\n\n@Order(1)\npublic final class Ranked {}\n' > src/main/java/com/example/app/domain/Ranked.java
-git add src/main/java/com/example/app/domain/Ranked.java
-expect_ok "check-no-suppressions.sh passes another library's @Order in production code" bash scripts/check-no-suppressions.sh
-git rm -q --cached src/main/java/com/example/app/domain/Ranked.java
-rm src/main/java/com/example/app/domain/Ranked.java
-
+# @Order ranks JUnit extensions; alone it moves no test, and the gate rejected it until 2026-12-22.
+printf 'package com.example.app.domain;\n\nimport org.junit.jupiter.api.Order;\nimport org.junit.jupiter.api.extension.RegisterExtension;\n\nclass DbTest {\n  @RegisterExtension\n  @Order(1)\n  static final Db DB = new Db();\n}\n' \
+  > src/test/java/com/example/app/domain/DbTest.java
+git add src/test/java/com/example/app/domain/DbTest.java
+expect_ok "check-no-suppressions.sh passes @RegisterExtension @Order(1)" bash scripts/check-no-suppressions.sh
+printf 'package com.example.app.domain;\n\n@org.junit.jupiter.api.TestClassOrder(Fixed.class)\nclass DbTest {}\n' > src/test/java/com/example/app/domain/DbTest.java
+git add src/test/java/com/example/app/domain/DbTest.java
+expect_red "(rule 36)" "check-no-suppressions.sh blocks a fully qualified @TestClassOrder (rule 36)" bash scripts/check-no-suppressions.sh
+git rm -q --cached src/test/java/com/example/app/domain/DbTest.java
+rm src/test/java/com/example/app/domain/DbTest.java
 
 # 7. The JaCoCo 100 tier blocks an untested domain class.
 cat > src/main/java/com/example/app/domain/Untested.java <<'EOF'

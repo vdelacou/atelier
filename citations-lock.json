@@ -32,7 +32,7 @@
     "skills/atelier/assets/check-coverage.ts:38": "{ name: 'domain', prefix: 'src/domain/', threshold: 100 },",
     "skills/atelier/assets/check-coverage.ts:42": "{ name: 'presenter', prefix: 'src/presenter/', threshold: 80 },",
     "skills/atelier/assets/check-data-lifecycle.sh:68": "hit = c ~ /drop[ \\t]+(column|table)|rename[ \\t]+(column|to)|truncate|alt",
-    "skills/atelier/assets/check-no-suppressions.sh:57": "hits=$(all_lines | grep -E \"$SUPPRESS_ANNOTATION\"'|\\bNOPMD\\b|\\bNOSONAR\\b",
+    "skills/atelier/assets/check-no-suppressions.sh:58": "hits=$(all_lines | grep -E \"$SUPPRESS_ANNOTATION\"'|\\bNOPMD\\b|\\bNOSONAR\\b",
     "skills/atelier/assets/check-package-json.sh:115": "# (publishConfig.tag: \"next\", an engines field, a script) is not a findi",
     "skills/atelier/assets/check-package-json.sh:119": "# Permits:  \"x\": \"^1.2.3\" / \"~1.2.3\" / \">=1.0.0\" / \"^4.0.0-beta.0\",  \"ne",
     "skills/atelier/assets/check-package-json.sh:154": "instead of hand-editing: Bun pins to ^X.Y.Z automatically.",

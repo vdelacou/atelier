@@ -70,8 +70,8 @@ whole, not any single skill.
   the new file over the old one; a package outside the five layers needs a home before it is green. Ports
   may be grouped by feature (`usecases.orders.ports`), and the domain may use `javax.crypto`.
 - Java: rule 4's PMD rules see `System.out::println` and `Throwable::printStackTrace`, and
-  `check-no-suppressions.sh` rejects `@TestMethodOrder`, `@TestClassOrder` and `@Order` in test sources, one
-  of which switched rule 36's random order off for its class.
+  `check-no-suppressions.sh` rejects `@TestMethodOrder` and `@TestClassOrder` in test sources, either of
+  which switched rule 36's random order off for its class.
 - Java: `check-pom.sh` passes a mock library inside `<exclusions>` and rejects a SNAPSHOT build extension.
   It reads the pom as XML and needs `python3`, so a comment, a line break or a one-line dependency hides
   nothing.
