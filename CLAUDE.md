@@ -101,7 +101,7 @@ tree. What binds work HERE is the authoring and process discipline below.
   three deliberate toolchain concessions (whether the TypeScript aliases can go, whether the three
   disabled sonarjs rules can go back on, and whether Oxlint can replace ESLint with every function
   kept, `scripts/oxlint-parity-probe.sh`), none of which blocks, and fails on purpose when an exact pin in the templates
-  sits inside an npm advisory (`scripts/check-pin-advisories.py`).
+  sits inside an advisory, npm or Maven (`scripts/check-pin-advisories.py`, which asks npm and OSV.dev).
 
 ## Process
 - **Plan-first**: before multi-step work, write the plan and a per-step definition of done to
