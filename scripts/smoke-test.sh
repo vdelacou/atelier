@@ -76,6 +76,21 @@ cp "$SKILL/assets/check-commit-size.sh" "$SKILL/assets/check-package-json.sh" \
    "$SKILL/assets/lint-staged.sh" "$SKILL/assets/check-docs.sh" scripts/
 cp "$SKILL/assets/fetch-mock.ts" "$SKILL/assets/capture-rejection.ts" src/test-helpers/
 cp "$SKILL/assets/format-error.ts" "$SKILL/assets/format-error.test.ts" src/domain/utilities/
+# Steps 9 and 10 (2026-12-22; until then this fixture wrote a cut-down result.ts and no logger, which
+# hid that the checklist's own files failed the coverage, mutation and typecheck gates).
+mkdir -p src/use-cases/ports
+cp "$SKILL/assets/result.ts" "$SKILL/assets/result.test.ts" src/domain/
+cp "$SKILL/assets/logger.ts" "$SKILL/assets/logger.test.ts" src/infra/
+extract_named() { # the fence of $1 whose first line names the file $2
+  awk -v h="// $2" '/^```/ { if (on) exit; open = !open; next } open && !on && index($0, h) == 1 { on = 1 } on { print }' "$1"
+}
+extract_named "$DOC" src/use-cases/ports/logger.ts > src/use-cases/ports/logger.ts
+extract_named "$DOC" src/test-helpers/logger-fake.ts > src/test-helpers/logger-fake.ts
+extract_named "$DOC" src/infra/logger.ts > "$LOG.logger"
+expect_ok "references/bun-typescript.md prints the shipped logger.ts" diff "$LOG.logger" src/infra/logger.ts
+extract_fence "$SKILL/references/result-type.md" '## The `Result` type and helpers' > "$LOG.result"
+expect_ok "references/result-type.md prints the shipped result.ts" diff "$LOG.result" src/domain/result.ts
+rm "$LOG.logger" "$LOG.result"
 cp "$SKILL/assets/check-commit-messages.sh" "$SKILL/assets/check-commit-range.sh" scripts/
 cp "$SKILL/assets/pre-commit" "$SKILL/assets/commit-msg" .githooks/
 mkdir -p .github/workflows
@@ -110,7 +125,7 @@ cat > package.json <<'EOF'
     "coverage": "bun run scripts/check-coverage.ts",
     "coverage:preload": "bun run scripts/regenerate-coverage-preload.ts",
     "coverage:preload:check": "bun run scripts/regenerate-coverage-preload.ts --check",
-    "mutate": "stryker run && bun run scripts/check-mutation-score.ts",
+    "mutate": "stryker run --force && bun run scripts/check-mutation-score.ts",
     "mutate:staged": "bash scripts/mutate-staged.sh",
     "mutate:changed": "bash scripts/mutate-changed.sh"
   }
@@ -125,18 +140,9 @@ coverageReporter = ["text"]
 EOF
 
 # --- minimal atelier-style source: branded domain + fetch adapter, fully tested ---
-# The Result helpers exactly as references/result-type.md writes them (hard rule 16).
-# parseName below returns through them, the idiom every consumer uses; a fixture
-# that only returned union literals satisfied sonarjs/function-return-type by
-# accident and proved nothing about it (found 2026-09-05 on a consumer tree).
-cat > src/domain/result.ts <<'EOF'
-export type Result<T, E> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly error: E };
-
-export const ok = <T>(value: T): Result<T, never> => ({ ok: true, value });
-export const err = <E>(error: E): Result<never, E> => ({ ok: false, error });
-EOF
+# parseName below returns through the shipped Result helpers (hard rule 16), the idiom every
+# consumer uses; a fixture that only returned union literals satisfied
+# sonarjs/function-return-type by accident and proved nothing about it (found 2026-09-05).
 
 cat > src/domain/greeting.ts <<'EOF'
 import type { Result } from './result.ts';
@@ -248,11 +254,12 @@ expect_ok "bun add -d toolchain" bun add -d eslint @eslint/js globals typescript
   eslint-plugin-security eslint-plugin-sonarjs eslint-plugin-unicorn eslint-plugin-prettier \
   prettier "${SMOKE_TS_SPEC:-typescript@npm:@typescript/typescript6@^6.0.2}" \
   "@typescript/native@npm:typescript@^7.0.2" @types/bun @stryker-mutator/core
+expect_ok "bun add winston (step 10)" bun add winston
 
 # The fixture-authored files above are test scaffolding, not shipped assets,
 # normalise THEIR formatting only, so a formatting regression in a shipped asset
 # still fails the lint step below.
-bunx eslint --fix src/domain/result.ts src/domain/greeting.ts src/domain/greeting.test.ts \
+bunx eslint --fix src/domain/greeting.ts src/domain/greeting.test.ts \
   src/infra/fetch-greeting.ts src/infra/fetch-greeting.test.ts >/dev/null 2>&1 || true
 
 echo "== positive path: every gate green on a conforming tree =="
@@ -430,7 +437,6 @@ export const createMemoryGreetingStore = (saved: string[]): GreetingStore => ({
 EOF
 expect_ok "an adapter importing the port it implements stays green (rule 37)" bun run lint
 rm -f src/infra/memory-greeting-store.ts src/use-cases/ports/greeting-store.ts
-rmdir src/use-cases/ports
 # Rule 13 had shipped since the first config and no fixture had ever seen it red. Two
 # places carry the ban: the base block (any test file) and every layer zone, which
 # re-declares it by hand because ESLint replaces a rule's options per block; the
@@ -571,7 +577,6 @@ export const fail = (reason: string): never => {
   throw Error(reason);
 };
 EOF
-rmdir src/use-cases
 cat > src/infra/orphan.ts <<'EOF'
 export const orphan = (n: number): number => n * 2;
 EOF
@@ -607,7 +612,7 @@ rm -r src/jobs coverage-tier.out
 # spelt ./src/infra drops them the same way on any machine, and the preload on disk stays as it was.
 sed "s#'src/infra'#'./src/infra'#" scripts/regenerate-coverage-preload.ts > scripts/regenerate-misspelt.ts
 expect_ok "preload generator writes nothing when a scan directory's files would not be imported" \
-  bash -c 'bun run scripts/regenerate-misspelt.ts > preload-guard.out 2>&1; [ $? -eq 1 ] && grep -q "holds 1 file(s) for the preload, which would import 0" preload-guard.out && bun run scripts/regenerate-coverage-preload.ts --check >/dev/null'
+  bash -c 'bun run scripts/regenerate-misspelt.ts > preload-guard.out 2>&1; [ $? -eq 1 ] && grep -q "holds 2 file(s) for the preload, which would import 0" preload-guard.out && bun run scripts/regenerate-coverage-preload.ts --check >/dev/null'
 rm scripts/regenerate-misspelt.ts preload-guard.out
 
 git add -A
@@ -616,6 +621,11 @@ git reset -q
 git add package.json bunfig.toml
 expect_ok "commit-size gate accepts small stage" bash scripts/check-commit-size.sh
 git reset -q
+seq 1 900 > "$LOG.lock" && mkdir -p nested && cp "$LOG.lock" nested/bun.lock && git add nested/bun.lock
+expect_ok "commit-size gate counts a lockfile as one file and no lines" bash scripts/check-commit-size.sh
+git reset -q && mv nested/bun.lock nested/other.lock && git add nested/other.lock
+expect_err "commit-size gate still counts the lines of any other file" bash scripts/check-commit-size.sh
+git reset -q && rm -r nested "$LOG.lock"
 
 expect_ok "package.json gate accepts pinned deps" bash scripts/check-package-json.sh
 python3 - <<'EOF'
@@ -1131,6 +1141,29 @@ git rm -q --cached -f src/domain/typo.ts && rm -f src/domain/typo.ts hook.out
 
 echo "== CI-only gates run directly (the full suite, coverage, and mutation are CI's job, not the hook's) =="
 expect_ok "mutation gate (Stryker on the staged domain files)" bun run mutate:staged
+# The daily sweep re-runs every mutant (2026-12-22): without --force Stryker's incremental file replayed
+# yesterday's kills, so a suite whose tests were gone still scored 100.
+doc_mutate=$(extract_fence "$DOC" '## `package.json`' | grep '"mutate":')
+[ -n "$doc_mutate" ] && grep -qF "$doc_mutate" package.json && pass "the fixture's mutate script is the reference's own" \
+  || fail "the fixture's mutate script drifted from references/bun-typescript.md"
+expect_ok "bun run mutate passes on the checklist's own files" bun run mutate
+cp src/domain/result.test.ts "$LOG.kept" && cp reports/stryker-incremental.json "$LOG.scores"
+printf "import { expect, test } from 'bun:test';\nimport { ok } from './result.ts';\n\ntest('ok', () => {\n  expect(ok(1).ok).toBe(true);\n});\n" > src/domain/result.test.ts
+if bun run mutate >"$LOG" 2>&1; then cat "$LOG"; fail "bun run mutate replayed a stale score after the tests were gutted"
+elif grep -q 'result.ts' "$LOG"; then pass "bun run mutate sees gutted tests, no stale incremental result"
+else cat "$LOG"; fail "bun run mutate failed, but not on result.ts"; fi
+mv "$LOG.kept" src/domain/result.test.ts
+mv "$LOG.scores" reports/stryker-incremental.json   # not the gutted scores: a later --mutate run merges this file in
+hooks_mode_step() { # the CI step's own text, on the staged hooks
+  local step
+  step=$(awk '/- name: git hooks are executable/{f=1; next} f && /- /{exit} f && !/run: \|/' .github/workflows/ci.yml | sed 's/^          //')
+  [ -n "$step" ] && bash -e -c "$step"
+}
+git add .githooks && git update-index --chmod=-x .githooks/commit-msg
+expect_err "ci.yml rejects a hook committed without its executable bit" hooks_mode_step
+git add --chmod=+x .githooks/pre-commit .githooks/commit-msg
+expect_ok "ci.yml passes hooks staged with git add --chmod=+x" hooks_mode_step
+git rm -r -q -f --cached .githooks
 expect_ok "ci.yml asset is present" test -f .github/workflows/ci.yml
 expect_ok "ci.yml wires the package.json gate" grep -q "check-package-json.sh" .github/workflows/ci.yml
 expect_ok "ci.yml runs the README Verify block (canon 12.1; nothing ran it until 2026-09-27)" grep -q "bash scripts/check-docs.sh" .github/workflows/ci.yml
@@ -1199,7 +1232,9 @@ expect_ok "commit-size gate counts a staged pure mass rename for nothing" bash s
 git commit -q --no-verify -m 'refactor: move twelve files unchanged'
 expect_ok "check-commit-range.sh passes a commit that moves 12 files unchanged" \
   bash scripts/check-commit-range.sh HEAD~1 HEAD
-git reset -q --mixed HEAD~2 && rm -r moved
+git rm -q -r moved
+expect_err "commit-size gate counts a staged deletion of 12 files as 12 files" bash scripts/check-commit-size.sh
+git reset -q --mixed HEAD~2 && rm -rf moved
 python3 - <<'PYEOF2'
 import pathlib
 for i in range(12):

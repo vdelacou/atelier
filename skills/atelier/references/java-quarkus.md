@@ -547,6 +547,7 @@ cp <skill>/assets/check-io-deadlines.sh   scripts/check-io-deadlines.sh
 cp <skill>/assets/check-data-lifecycle.sh scripts/check-data-lifecycle.sh
 cp <skill>/assets/check-isolation-tests.sh scripts/check-isolation-tests.sh
 chmod +x .githooks/pre-commit .githooks/commit-msg scripts/*.sh
+# when you stage them: git add --chmod=+x .githooks/pre-commit .githooks/commit-msg   (Windows records 644; CI checks)
 git config core.hooksPath .githooks
 ```
 

@@ -34,6 +34,11 @@ jobs:
         run: bash scripts/check-commit-messages.sh
       - name: commit size per commit in the range (gate 1 / canon 8.1)
         run: bash scripts/check-commit-range.sh
+      - name: git hooks are executable in the index (canon 15.1)
+        run: |
+          # a bootstrap on Windows records 644, and every macOS or Linux clone then skips the hooks
+          bad=$(git ls-files -s .githooks | awk '$1 != "100755"')
+          [ -z "$bad" ] || { echo "hooks not executable, so git skips them; fix with git add --chmod=+x on each:" >&2; echo "$bad" >&2; exit 1; }
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile # lockfile drift fails here (canon 5.3)
       - name: package.json (no latest / * / bare dist-tag)
