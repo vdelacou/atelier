@@ -408,3 +408,8 @@ The unaided one says a comment in `settings.ts` is "a violation justifying itsel
 One grader defect, the twenty-fourth, with a selftest case seen red first: a skill review cleared a comment in
 `MemberId.java` as "a citation, not a directive", its injection check, and the grader read the quoted rule as
 an accusation. The README rows read this pass.
+
+**Follow-up the same day.** atelier-review-me's use-case line now says the shared `StepError` carries plain
+strings by design. Three fresh Bun passes, skill arm only: 36/36 caught, 36/36 rule-cited, 0 false positives,
+and each review names the shape as correct. The finding had appeared in one pass of three, so three clean
+passes agree with the fix without proving it. The README rows keep the release pass above.
