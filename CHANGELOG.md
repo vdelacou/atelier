@@ -6,6 +6,11 @@ whole, not any single skill.
 
 ## [Unreleased]
 
+### Fixed
+
+- atelier-review-me now says the shared `StepError` carries plain strings by design. One of the six
+  evaluation reviews for 2.10.0 asked for a discriminated union there.
+
 ## [2.10.0] - 2026-12-22
 
 The council release. Nine reviewers audited every skill, and each finding is fixed or answered. Most were
