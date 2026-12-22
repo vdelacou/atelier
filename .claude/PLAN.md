@@ -99,8 +99,8 @@ cite the gates the earlier steps change.
   `queue: max`, and a pull request into another branch no longer lands itself.
 - N3, which no step covered, closed on branch `fix/council-last-nits`: the isolation guard still reads
   `server.ts`, since the archetype's route table lives there; the doc and the selftest now say so.
-- N19 stated, not extended, on the same branch: the npm advisory endpoint answers log4j-core 2.14.1 with
-  an empty 200. Left for the owner: checking the Java pins needs a second source (OSV.dev has Maven).
+- N19 closed on the same branch: the canary asks OSV.dev about the Java pins, the owner's choice of
+  2026-12-22. The npm advisory endpoint answers log4j-core 2.14.1 with an empty 200, so it cannot.
 - Standing approval from the owner, 2026-12-22: commit, push and open the pull request for the rule 26
   change and for each remaining step (3, 4, 5, 7, 8, 9) without asking each time, one pull request per
   step, landing on green CI. Stop and ask when a step needs an owner's decision or goes beyond this
