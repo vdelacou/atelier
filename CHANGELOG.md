@@ -40,6 +40,8 @@ whole, not any single skill.
 
 ### Added
 
+- Java: `RedactingLogFilter.java` with its test. The reference prescribed a redaction filter and shipped
+  none; `quarkus.log.console.filter=redact` switches it on.
 - `host-ruleset-checks.json`, opt-in: copied to `scripts/host-ruleset.json`, it makes the host refuse a red
   merge and a direct push by requiring the `gates` job. `check-host.py` fails when `main` stops requiring it.
 - `result.ts` and `logger.ts` ship as assets with their tests. The Bun checklist had them created from the
@@ -55,6 +57,12 @@ whole, not any single skill.
   together. GitHub keeps one land run waiting and cancels it for a newer one; `queue: max` keeps them all. A
   pull request into a branch other than the default one no longer lands itself, and the job may read commit
   statuses in a private repository. Copy both files.
+- Java: one `<app.package>` property names the application's package. The coverage tiers and the mutation
+  scope were written against the sample's, so in a renamed repository they matched no class and passed.
+  `check-pom.sh` fails when the property names a package the tree does not have. An existing repository
+  adds the property and replaces its package in the JaCoCo and PIT configuration.
+- Java: the Quarkus delta carries `quarkus-maven-plugin`. Without it `package` wrote a jar that cannot start.
+- Java: the checklist creates the README that `ci-java.yml` fails without.
 - Java: `LayerRulesTest` rejects a class outside the five layers, an adapter that calls a use-case, a domain
   class that depends on anything but itself and the JDK, and every JDK class that opens a file by name. A
   path through a `shared` package, `new PrintWriter("x")` and an infra-to-use-case call all passed. Copy

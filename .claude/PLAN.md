@@ -39,7 +39,7 @@ Answered 2026-12-21: E1-E6 all as recommended (the first option of each).
    bans, F12 PMD method references, F13 `@TestMethodOrder` tripwire, F14 Mockito exclusion
    allowed, N5 red proofs grep the tag, N6 SNAPSHOT under `<extensions>`. Done: smoke-test-java
    green in CI (no mvn here), each red case greps its tag.
-4. [ ] Java bootstrap: F9 one `app.package` property, F15 quarkus-maven-plugin plus a
+4. [x] Java bootstrap: F9 one `app.package` property, F15 quarkus-maven-plugin plus a
    `quarkus-run.jar` assertion, N4 README in the checklist, E4. Done: the Java checklist followed
    end to end in a scratch dir by CI's smoke test.
 5. [x] Next: F17 bundle budget on `.next/static/chunks`, F18 check-docs accepts `--filter`, F19
@@ -108,6 +108,7 @@ cite the gates the earlier steps change.
   conformance pass first, and ask before publishing.
 - Tier 1 conformance over steps 3-9 (2026-12-22, 19 of 21 tasks, one sample): 55/56 as graded, 56/56 after
   h4's false negative; the 2.9.0 pass reads 55/56 on the same tasks. No cap hit; h6 took 115 of 120 turns.
+- Step 4 done on branch `fix/council-java-bootstrap` (F9, F15, N4, E4).
 - Standing approval from the owner, 2026-12-22: commit, push and open the pull request for the rule 26
   change and for each remaining step (3, 4, 5, 7, 8, 9) without asking each time, one pull request per
   step, landing on green CI. Stop and ask when a step needs an owner's decision or goes beyond this
