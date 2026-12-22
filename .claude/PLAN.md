@@ -42,7 +42,7 @@ Answered 2026-12-21: E1-E6 all as recommended (the first option of each).
 4. [ ] Java bootstrap: F9 one `app.package` property, F15 quarkus-maven-plugin plus a
    `quarkus-run.jar` assertion, N4 README in the checklist, E4. Done: the Java checklist followed
    end to end in a scratch dir by CI's smoke test.
-5. [ ] Next: F17 bundle budget on `.next/static/chunks`, F18 check-docs accepts `--filter`, F19
+5. [x] Next: F17 bundle budget on `.next/static/chunks`, F18 check-docs accepts `--filter`, F19
    variant-aware hooksPath, F21 client logger redaction, E2, N8 workspace layout in the smoke
    test, N9. Done: smoke-test-next green with the server sub-variant.
 6. [x] Landing: F38 concurrency group (check-workflow-assets requires it), F39 PR lookup fails
@@ -79,7 +79,11 @@ cite the gates the earlier steps change.
   Landed as PR #40.
 - Outside the numbered steps, at the owner's request: rule 26 narrowed to clients and private people,
   its gate deleted, canon 13.5 revised, on branch `fix/simplify-rule-26`. The `IDENTITY_DENYLIST`
-  secret is no longer needed. Next: step 5 (steps 3 and 4 need mvn, absent here).
+  secret is no longer needed. Landed as PR #41. It settles N16 and N22 in step 9.
+- Step 5 done on branch `fix/council-next` (F17, F18, F19, F21, E2, N8, N9): smoke-test-next.sh 84
+  checks, a second fixture following the documented packages/ layout with a static and a server
+  package. For step 7: the Bun reference's redaction uses `.replace(/../g)`, which its own lint
+  rejects (unicorn/prefer-string-replace-all); the Next copy uses replaceAll.
 - Standing approval from the owner, 2026-12-22: commit, push and open the pull request for the rule 26
   change and for each remaining step (3, 4, 5, 7, 8, 9) without asking each time, one pull request per
   step, landing on green CI. Stop and ask when a step needs an owner's decision or goes beyond this

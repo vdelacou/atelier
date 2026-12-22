@@ -33,6 +33,15 @@ whole, not any single skill.
 
 ### Fixed
 
+- Next.js: the CI bundle budget reads each package's `.next/static/chunks`. It read `packages/*/out`,
+  which a server build never writes, so a server-only repository failed CI on correct code.
+- Next.js: rule 21's lint now rejects a `fetch`, a `process.env` read and a translation library inside
+  the design system. The rule claimed all three and the config checked none.
+- Next.js: the client logger redacts secrets and personal fields at any depth, as the Bun one does.
+- Next.js: the documented pre-commit hook tests and lints every package, not one named package.
+- `check-docs.sh` runs `bun run --filter <package> <script>` when that workspace package defines the
+  script. It read `--filter` as the script's name and refused the line.
+- atelier-greenfield's README step names one hook command per variant, never `core.hooksPath` on Next.js.
 - The conformance grader's two false negatives from the 2.9.0 tier-2 pass. a4's 10.11 credits minor
   units under any casing (`amountPaidMinorUnits`), and h7's 10.5 credits an outbox under another name
   through its relay's mark-delivered step (`markDelivered`). Each has a selftest case that fails a
