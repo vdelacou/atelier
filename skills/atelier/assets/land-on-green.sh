@@ -11,7 +11,8 @@
 # 2026-10-25), so nothing here reads code from the pull request; it reads its metadata through the
 # API only.
 #
-# It skips, green, when no open pull request has the tested head, that pull request is a draft,
+# It skips, green, when no open pull request has the tested head, that pull request targets a branch
+# other than the default one (a stacked pull request: until 2026-12-22 it merged into its parent), is a draft,
 # its head lives in another repository (a fork; land.yml's condition skips it first, this is the
 # second lock), or a bot opened it (Renovate, Dependabot): a dependency bump gets CI like any
 # change and a human merges it, since nobody read it (2026-12-21: two Renovate pull requests landed
@@ -41,17 +42,21 @@ land() {
   # author come from the API. A failed call fails the job, by an explicit return on every call:
   # `read < <(...) || true` swallowed the failure, and set -e is off inside a function called
   # from a `||` list, as the selftest calls it.
-  local found pr="" draft base_ref head_repo author_type author
+  local found pr="" draft base_ref head_repo author_type author default_ref
   found=$(gh api "repos/$repo/commits/$head/pulls" \
-    --jq "[.[] | select(.state == \"open\" and .head.sha == \"$head\")] | first // empty | [.number, .draft, .base.ref, .head.repo.full_name, .user.type, .user.login] | @tsv") \
+    --jq "[.[] | select(.state == \"open\" and .head.sha == \"$head\")] | first // empty | [.number, .draft, .base.ref, .head.repo.full_name, .user.type, .user.login, .base.repo.default_branch] | @tsv") \
     || { echo "land: cannot read the pull requests of ${head:0:7}, not landing" >&2; return 1; }
-  [ -z "$found" ] || IFS=$'\t' read -r pr draft base_ref head_repo author_type author <<<"$found"
+  [ -z "$found" ] || IFS=$'\t' read -r pr draft base_ref head_repo author_type author default_ref <<<"$found"
   if [ -z "$pr" ]; then
     echo "land: no open pull request has head ${head:0:7}; nothing to land"
     return 0
   fi
   if [ "$draft" = "true" ]; then
     echo "land: pull request #$pr is a draft; it lands once marked ready and green"
+    return 0
+  fi
+  if [ "$base_ref" != "$default_ref" ]; then
+    echo "land: pull request #$pr targets $base_ref, not $default_ref; only a pull request into $default_ref lands itself"
     return 0
   fi
   if [ "$head_repo" != "$repo" ]; then
@@ -122,16 +127,17 @@ esac
 STUB
   chmod +x "$tmp/bin/gh"
 
-  # name | open pull request (number, draft, base, head repo, author type, login) | check runs | behind |
+  # name | open pull request (number, draft, base, head repo, author type, login, default branch) | check runs | behind |
   # expect: merged, skip, or the refusal | legacy statuses
-  local open='7\tfalse\tmain\to/r\tUser\tdev\n'
+  local open='7\tfalse\tmain\to/r\tUser\tdev\tmain\n'
   local cases=(
     "green|$open|land\tin_progress\t\nci\tcompleted\tsuccess\naudit\tcompleted\tskipped\n|0|merged"
     "no open pull request||ci\tcompleted\tsuccess\n|0|skip:nothing to land"
-    "a draft|7\ttrue\tmain\to/r\tUser\tdev\n|ci\tcompleted\tsuccess\n|0|skip:is a draft"
-    "a fork|7\tfalse\tmain\tother/r\tUser\tdev\n|ci\tcompleted\tsuccess\n|0|skip:a human merges a fork"
-    "a bot's pull request|7\tfalse\tmain\to/r\tBot\trenovate[bot]\n|ci\tcompleted\tsuccess\n|0|skip:a bot"
+    "a draft|7\ttrue\tmain\to/r\tUser\tdev\tmain\n|ci\tcompleted\tsuccess\n|0|skip:is a draft"
+    "a fork|7\tfalse\tmain\tother/r\tUser\tdev\tmain\n|ci\tcompleted\tsuccess\n|0|skip:a human merges a fork"
+    "a bot's pull request|7\tfalse\tmain\to/r\tBot\trenovate[bot]\tmain\n|ci\tcompleted\tsuccess\n|0|skip:a bot"
     "the lookup fails|fail|ci\tcompleted\tsuccess\n|0|cannot read the pull requests"
+    "a base other than the default|7\tfalse\trelease\to/r\tUser\tdev\tmain\n|ci\tcompleted\tsuccess\n|0|skip:targets release, not main"
     "a legacy status failed|$open|ci\tcompleted\tsuccess\n|0|did not pass|ext/ci\tcompleted\tfailure\n"
     "a legacy status pending|$open|ci\tcompleted\tsuccess\n|0|still has checks running|ext/ci\tin_progress\tpending\n"
     "a legacy status green|$open|ci\tcompleted\tsuccess\n|0|merged|ext/ci\tcompleted\tsuccess\n"

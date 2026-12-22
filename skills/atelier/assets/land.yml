@@ -16,20 +16,22 @@ on:
     types: [completed]
 permissions:
   contents: read
-# One land at a time: two runs could each pass the behind check, then both merge, the second onto a
-# base it was never tested on. A run queued behind another replaces any older queued one; the
-# replaced pull request is behind main once the first lands anyway, so it waits for a rebase.
-concurrency:
-  group: land
-  cancel-in-progress: false
 jobs:
   land:
     if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && vars.LAND_ON_GREEN != 'off'
+    # One land at a time: two runs could each pass the behind check, then both merge, the second onto a
+    # base it was never tested on. queue: max keeps every waiting run: by default a group holds one and
+    # a newer run cancels it, which stranded a green pull request on 2026-12-22.
+    concurrency:
+      group: land
+      cancel-in-progress: false
+      queue: max
     runs-on: ubuntu-latest
     permissions:
       contents: write
       pull-requests: write
       checks: read
+      statuses: read
     steps:
       - uses: actions/checkout@v7 # the default branch: the script is main's, never the pull request's
       - name: land on green (rebase merge, pinned to the tested head)
