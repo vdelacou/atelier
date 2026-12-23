@@ -197,6 +197,275 @@ public final class JdbcOrders implements Orders {
   }
 }
 X
+put $J/api/OrdersController.java <<'X'
+package com.example.app.api;
+
+import com.example.app.domain.Err;
+import com.example.app.domain.Ok;
+import com.example.app.domain.Order;
+import com.example.app.domain.OrderId;
+import com.example.app.domain.OwnerId;
+import com.example.app.usecases.FindOrder;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+public final class OrdersController {
+  private final FindOrder findOrder;
+
+  public OrdersController(FindOrder findOrder) {
+    this.findOrder = findOrder;
+  }
+
+  public record OrderBody(String id, String status) {}
+
+  @GetMapping("/api/orders/{id}")
+  public ResponseEntity<Object> one(@PathVariable String id, @AuthenticationPrincipal Jwt token) {
+    return switch (OrderId.parse(id)) {
+      case Ok<OrderId, OrderId.Error>(var known) -> find(new OwnerId(token.getSubject()), known);
+      case Err<OrderId, OrderId.Error>(var ignored) -> problem(HttpStatus.NOT_FOUND);
+    };
+  }
+
+  private ResponseEntity<Object> find(OwnerId owner, OrderId id) {
+    return switch (findOrder.forOwner(owner, id)) {
+      case Ok<Order, FindOrder.Failure>(var order) ->
+          ResponseEntity.ok(new OrderBody(order.id().value(), order.status()));
+      case Err<Order, FindOrder.Failure>(var failure) ->
+          problem(
+              switch (failure) {
+                case NOT_FOUND -> HttpStatus.NOT_FOUND;
+                case UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
+              });
+    };
+  }
+
+  private static ResponseEntity<Object> problem(HttpStatus status) {
+    return ResponseEntity.status(status).body(ProblemDetail.forStatus(status));
+  }
+}
+X
+put $J/composition/AppSettings.java <<'X'
+package com.example.app.composition;
+
+import java.net.URI;
+import java.time.Duration;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+@ConfigurationProperties("app")
+public record AppSettings(SignIn signIn) {
+  public record SignIn(String issuer, String audience, URI keysUrl, Duration keysTimeout) {}
+}
+X
+put $J/composition/Application.java <<'X'
+package com.example.app.composition;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+
+@SpringBootApplication(scanBasePackages = "com.example.app")
+@EnableConfigurationProperties(AppSettings.class)
+public class Application {
+  public static void main(String[] args) {
+    SpringApplication.run(Application.class, args);
+  }
+}
+X
+put $J/composition/UseCaseConfiguration.java <<'X'
+package com.example.app.composition;
+
+import com.example.app.infra.JdbcOrders;
+import com.example.app.usecases.FindOrder;
+import com.example.app.usecases.ports.Orders;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+@Configuration(proxyBeanMethods = false)
+public class UseCaseConfiguration {
+  @Bean
+  Orders orders(JdbcClient database) {
+    return new JdbcOrders(database);
+  }
+
+  @Bean
+  FindOrder findOrder(Orders orders) {
+    return new FindOrder(orders);
+  }
+}
+X
+# The security configuration is the reference's own example, so the document cannot drift from working code.
+awk '/^## Sign-in/{f=1} f' "$SKILL/references/spring.md" | awk '/^```/{n++; next} n==1' > $J/composition/SecurityConfiguration.java
+put src/main/resources/db/migration/V1__orders.sql <<'X'
+CREATE TABLE orders (
+  id VARCHAR(20) PRIMARY KEY,
+  owner_id VARCHAR(100) NOT NULL,
+  status VARCHAR(20) NOT NULL,
+  deleted_at TIMESTAMP
+);
+X
+put $T/usecases/FindOrderTest.java <<'X'
+package com.example.app.usecases;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import com.example.app.domain.Err;
+import com.example.app.domain.Ok;
+import com.example.app.domain.Order;
+import com.example.app.domain.OrderId;
+import com.example.app.domain.OwnerId;
+import com.example.app.usecases.ports.OrdersError;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+
+class FindOrderTest {
+  private static final Order PAID = new Order(new OrderId("o-1"), "paid");
+
+  @Test
+  void anOwnerFindsTheirOrder() {
+    var find = new FindOrder((owner, id) -> new Ok<>(Optional.of(PAID)));
+    assertEquals(new Ok<>(PAID), find.forOwner(new OwnerId("ada"), PAID.id()));
+  }
+
+  @Test
+  void anOrderNobodyHasIsNotFound() {
+    var find = new FindOrder((owner, id) -> new Ok<>(Optional.empty()));
+    assertEquals(
+        new Err<>(FindOrder.Failure.NOT_FOUND), find.forOwner(new OwnerId("ada"), PAID.id()));
+  }
+
+  @Test
+  void aDatabaseThatDoesNotAnswerIsUnavailable() {
+    var find = new FindOrder((owner, id) -> new Err<>(new OrdersError("timeout")));
+    assertEquals(
+        new Err<>(FindOrder.Failure.UNAVAILABLE), find.forOwner(new OwnerId("ada"), PAID.id()));
+  }
+}
+X
+put $T/domain/OrderIdTest.java <<'X'
+package com.example.app.domain;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import org.junit.jupiter.api.Test;
+
+class OrderIdTest {
+  @Test
+  void onlyAWellFormedIdIsAccepted() {
+    assertEquals(new Ok<>(new OrderId("o-7")), OrderId.parse("o-7"));
+    assertEquals(new Err<>(OrderId.Error.MALFORMED), OrderId.parse("7; DROP"));
+    assertThrows(IllegalArgumentException.class, () -> new OrderId("x"));
+  }
+}
+X
+put $T/api/OrdersControllerTest.java <<'X'
+package com.example.app.api;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.example.app.composition.Application;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.web.servlet.MockMvc;
+
+@SpringBootTest(
+    classes = Application.class,
+    properties = {
+      "SIGN_IN_ISSUER=https://sign-in.example.test",
+      "SIGN_IN_AUDIENCE=app",
+      "SIGN_IN_KEYS_URL=https://sign-in.example.test/keys",
+      "DATABASE_URL=jdbc:h2:mem:orders;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
+      "DATABASE_USER=sa",
+      "DATABASE_PASSWORD="
+    })
+@AutoConfigureMockMvc
+class OrdersControllerTest {
+  private final MockMvc http;
+  private final JdbcClient database;
+
+  @Autowired
+  OrdersControllerTest(MockMvc http, JdbcClient database) {
+    this.http = http;
+    this.database = database;
+  }
+
+  @BeforeEach
+  void oneOrderOfAda() {
+    database.sql("TRUNCATE TABLE orders").update();
+    database.sql("INSERT INTO orders (id, owner_id, status) VALUES ('o-1', 'ada', 'paid')").update();
+  }
+
+  @Test
+  void anOwnerReadsTheirOrder() throws Exception {
+    http.perform(get("/api/orders/o-1").with(jwt().jwt(token -> token.subject("ada"))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("paid"));
+  }
+
+  @Test
+  void anotherOwnerGets404() throws Exception {
+    http.perform(get("/api/orders/o-1").with(jwt().jwt(token -> token.subject("bob"))))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void aMalformedIdIsNotFound() throws Exception {
+    http.perform(get("/api/orders/x").with(jwt().jwt(token -> token.subject("ada"))))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void aRequestWithoutATokenIsRefused() throws Exception {
+    http.perform(get("/api/orders/o-1")).andExpect(status().isUnauthorized());
+    http.perform(get("/anything")).andExpect(status().isUnauthorized());
+  }
+}
+X
+put $T/infra/JdbcOrdersTest.java <<'X'
+package com.example.app.infra;
+
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+
+import com.example.app.domain.Err;
+import com.example.app.domain.OrderId;
+import com.example.app.domain.OwnerId;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+
+class JdbcOrdersTest {
+  @Test
+  void aDatabaseWithoutTheTableIsAnErrorValueAndNotAnException() {
+    var empty = JdbcClient.create(new DriverManagerDataSource("jdbc:h2:mem:empty"));
+    var found = new JdbcOrders(empty).find(new OwnerId("ada"), new OrderId("o-1"));
+    assertInstanceOf(Err.class, found);
+  }
+}
+X
+git config core.hooksPath .githooks
+expect_ok "spotless formats the fixture" ./mvnw -q spotless:apply
+expect_ok "verify passes: -Werror, tests, coverage tiers, PMD, layers, 401 and 404 cases" ./mvnw -q verify
+expect_ok "PIT holds 90 on domain and usecases" ./mvnw -q org.pitest:pitest-maven:mutationCoverage
+expect_ok "isolation gate finds the cross-owner test" bash scripts/check-isolation-tests.sh --all
+git add .gitignore $J/domain $J/usecases   # a real first commit: the size gate allows ten files
+expect_ok "the shipped hook accepts a clean commit" git commit -m "feat: find an order"
+git add -A && git -c core.hooksPath=/dev/null commit -qm "chore: fixture"
+
 
 echo
 if [ "$FAILURES" -eq 0 ]; then echo "smoke-test-spring: all checks passed"; else echo "smoke-test-spring: $FAILURES failure(s)"; exit 1; fi
