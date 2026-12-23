@@ -40,12 +40,12 @@ app_roots() { for r in app packages/*/app; do [ -d "$r" ] && echo "$r"; done; tr
 
 candidate_files() {
   if [ "$MODE" = "--all" ]; then
-    { for r in $(src_roots); do find "$r/infra" "$r/lib" -type f \( -name '*.ts' -o -name '*.tsx' \) 2>/dev/null; done;
+    { for r in $(src_roots); do find "$r/infra" "$r/lib" -type f \( -name '*.ts' -o -name '*.tsx' -o -name '*.vue' \) 2>/dev/null; done;
       for r in $(app_roots); do find "$r" -type f \( -name '*.ts' -o -name '*.tsx' \) 2>/dev/null; done;
       find src/main/java -type f -name '*.java' -path '*infra*' 2>/dev/null; } || true
   else
     git diff --cached --name-only --diff-filter=ACMR 2>/dev/null \
-      | grep -E '^(packages/[^/]+/)?(src/((infra|lib)/.*\.(ts|tsx)|main/java/.*infra.*\.java)|app/.*\.(ts|tsx))$' || true
+      | grep -E '^(packages/[^/]+/)?(src/((infra|lib)/.*\.(ts|tsx|vue)|main/java/.*infra.*\.java)|app/.*\.(ts|tsx))$' || true
   fi
 }
 

@@ -65,7 +65,7 @@ echo "[6/6] bun run typecheck (the staged tree)"
 # cannot hide a staged type error (it did until 2026-12-21). The export sits inside .git, which git
 # status never lists, and module lookup walks up from it to the repository's own node_modules; a
 # linked worktree, whose .git is a file, exports beside it instead.
-if git diff --quiet && [ -z "$(git ls-files --others --exclude-standard -- '*.ts' '*.tsx')" ]; then
+if git diff --quiet && [ -z "$(git ls-files --others --exclude-standard -- '*.ts' '*.tsx' '*.vue')" ]; then
   bun run typecheck
 else
   top=$(git rev-parse --show-toplevel)

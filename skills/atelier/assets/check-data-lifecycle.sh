@@ -81,7 +81,7 @@ status=0
 if [ "$MODE" = "--all" ]; then
   roots=$(src_roots)
   # shellcheck disable=SC2086 # the roots hold no space: src and packages/<app>/src
-  hits=$([ -z "$roots" ] || grep -rEn "$HARD_DELETE" --include='*.ts' --include='*.tsx' --include='*.java' $roots 2>/dev/null || true)
+  hits=$([ -z "$roots" ] || grep -rEn "$HARD_DELETE" --include='*.ts' --include='*.tsx' --include='*.vue' --include='*.java' $roots 2>/dev/null || true)
 else
   hits=$(staged_added 'src/' 'packages/*/src/*' 'app/' 'packages/*/app/*' | grep -E "$HARD_DELETE" || true)
 fi

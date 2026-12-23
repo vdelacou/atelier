@@ -53,7 +53,7 @@ all_lines() {
     # message until 2026-12-13. Never call find with no root, which would read the whole tree.
     local roots; roots=$(src_roots); [ -n "$roots" ] || return 0
     # shellcheck disable=SC2086 # the roots hold no space: src and packages/<app>/src
-    { find $roots -type f \( -name '*.ts' -o -name '*.tsx' -o -name '*.java' \) 2>/dev/null || true; } \
+    { find $roots -type f \( -name '*.ts' -o -name '*.tsx' -o -name '*.vue' -o -name '*.java' \) 2>/dev/null || true; } \
       | { grep -v -E '\.test\.(ts|tsx)|test-helpers/|src/test/' || true; } \
       | while IFS= read -r f; do awk -v p="$f" '{ print p ": " $0 }' "$f"; done
   else

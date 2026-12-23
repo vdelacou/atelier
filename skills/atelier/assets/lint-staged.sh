@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Fast staged lint for the pre-commit hook (canon 15.1): run ESLint on the
-# staged TS files only, so the hook stays O(staged files) and quick. The full,
+# staged TS and Vue files only, so the hook stays O(staged files) and quick. The full,
 # type-aware, zero-warning `lint:strict` runs in CI (assets/ci.yml), where its
 # ~25s cost does not sit between the developer and every commit.
 #
@@ -12,11 +12,11 @@ set -euo pipefail
 # NUL-separated, so a path with a space stays one argument.
 files=()
 while IFS= read -r -d '' f; do
-  case "$f" in *.ts | *.tsx) files+=("$f") ;; esac
+  case "$f" in *.ts | *.tsx | *.vue) files+=("$f") ;; esac
 done < <(git diff --cached --name-only --diff-filter=ACMR -z)
 
 if [ "${#files[@]}" -eq 0 ]; then
-  echo "  no staged TS files"
+  echo "  no staged TS or Vue files"
   exit 0
 fi
 
