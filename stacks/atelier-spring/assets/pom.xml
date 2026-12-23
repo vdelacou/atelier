@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <!-- the convergence authority: it pins every Spring, driver and test version of this service -->
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>4.2.1</version>
+    <relativePath/>
+  </parent>
+
+  <groupId>com.example</groupId>
+  <artifactId>app</artifactId>
+  <version>0.1.0</version>
+  <packaging>jar</packaging>
+
+  <!-- Exact pins only (rule 19): no ranges, no -SNAPSHOT dependencies. -->
+  <properties>
+    <!-- your root package, the one place it is written: the coverage tiers and the mutation scope read it,
+         at the root (com.example.app.domain) and under a feature (com.example.app.orders.domain), and
+         check-pom.sh fails when src/main/java has no such package -->
+    <app.package>com.example.app</app.package>
+    <java.version>21</java.version>
+    <maven.compiler.release>21</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <compiler.plugin.version>3.15.0</compiler.plugin.version>
+    <surefire.plugin.version>3.5.6</surefire.plugin.version>
+    <spotless.plugin.version>3.8.0</spotless.plugin.version>
+    <google-java-format.version>1.35.0</google-java-format.version>
+    <jacoco.plugin.version>0.8.15</jacoco.plugin.version>
+    <pitest.plugin.version>1.25.7</pitest.plugin.version>
+    <pitest-junit5.plugin.version>1.2.3</pitest-junit5.plugin.version>
+    <pitest.threads>4</pitest.threads>
+    <!-- the mutation scope; scripts/pit-changed.sh narrows it to the changed classes with -Dpitest.targetClasses= -->
+    <pitest.targetClasses>${app.package}*.domain.*,${app.package}*.usecases.*</pitest.targetClasses>
+    <enforcer.plugin.version>3.6.3</enforcer.plugin.version>
+    <pmd.plugin.version>3.28.0</pmd.plugin.version>
+    <archunit.version>1.5.0</archunit.version>
+    <dependency-check.plugin.version>13.0.0</dependency-check.plugin.version>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-flyway</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-jdbc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-opentelemetry</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-webmvc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-database-postgresql</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-jdbc-test</artifactId>
+      <scope>test</scope>
+      <exclusions>
+        <!-- rule 13: hand-written fakes; every Spring test starter brings Mockito -->
+        <exclusion>
+          <groupId>org.mockito</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security-oauth2-resource-server-test</artifactId>
+      <scope>test</scope>
+      <exclusions>
+        <!-- rule 13: hand-written fakes; every Spring test starter brings Mockito -->
+        <exclusion>
+          <groupId>org.mockito</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-webmvc-test</artifactId>
+      <scope>test</scope>
+      <exclusions>
+        <!-- rule 13: hand-written fakes; every Spring test starter brings Mockito -->
+        <exclusion>
+          <groupId>org.mockito</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-testcontainers</artifactId>
+      <scope>test</scope>
+      <exclusions>
+        <!-- rule 13: hand-written fakes; every Spring test starter brings Mockito -->
+        <exclusion>
+          <groupId>org.mockito</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-postgresql</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <!-- the dependency rule as a test (rule 37): assets/java/LayerRulesTest.java -->
+      <groupId>com.tngtech.archunit</groupId>
+      <artifactId>archunit-junit5</artifactId>
+      <version>${archunit.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <pluginManagement>
+      <plugins>
+        <!-- the CVE watchdog (assets/audit-java.yml runs dependency-check:check on a schedule,
+             never in verify). The default failBuildOnCVSS is 11, which never fails; 7 fails on a
+             high or critical CVE. The NVD key comes from the environment, never the pom -->
+        <plugin>
+          <groupId>org.owasp</groupId>
+          <artifactId>dependency-check-maven</artifactId>
+          <version>${dependency-check.plugin.version}</version>
+          <configuration>
+            <failBuildOnCVSS>7</failBuildOnCVSS>
+            <nvdApiKeyEnvironmentVariable>NVD_API_KEY</nvdApiKeyEnvironmentVariable>
+          </configuration>
+        </plugin>
+      </plugins>
+    </pluginManagement>
+    <plugins>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+      <!-- rule 15: warnings are errors. -classfile is the one lint off, project-level: it
+           reports defects inside third-party class files, not in this source (the
+           annotations of the test libraries trip it), and no
+           source-level fix or suppression can reach it -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>${compiler.plugin.version}</version>
+        <configuration>
+          <compilerArgs>
+            <arg>-Xlint:all,-classfile</arg>
+            <arg>-Werror</arg>
+          </compilerArgs>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>${surefire.plugin.version}</version>
+        <configuration>
+          <!-- no test run is a red build, never a green one: with no tests JaCoCo skips its
+               check ("missing execution data file") and the coverage tiers pass vacuously -->
+          <failIfNoTests>true</failIfNoTests>
+        </configuration>
+      </plugin>
+      <!-- rule 8: one committed formatter, machine-owned -->
+      <plugin>
+        <groupId>com.diffplug.spotless</groupId>
+        <artifactId>spotless-maven-plugin</artifactId>
+        <version>${spotless.plugin.version}</version>
+        <configuration>
+          <java>
+            <googleJavaFormat>
+              <version>${google-java-format.version}</version>
+            </googleJavaFormat>
+            <!-- "no wildcard imports" as a check, not a habit: google-java-format keeps them -->
+            <forbidWildcardImports />
+          </java>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>
