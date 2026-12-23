@@ -466,6 +466,67 @@ git add .gitignore $J/domain $J/usecases   # a real first commit: the size gate 
 expect_ok "the shipped hook accepts a clean commit" git commit -m "feat: find an order"
 git add -A && git -c core.hooksPath=/dev/null commit -qm "chore: fixture"
 
+echo "== planted violations =="
+put $J/infra/Bad.java <<'X'
+package com.example.app.infra;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.web.client.RestClient;
+
+public class Bad {
+  @Value("${x}")
+  private String x;
+
+  public String call() {
+    return x + RestClient.create().get().uri("https://x.test").retrieve().body(String.class);
+  }
+}
+X
+put $J/usecases/BadUseCase.java <<'X'
+package com.example.app.usecases;
+
+import org.springframework.stereotype.Service;
+
+@Service
+public class BadUseCase {}
+X
+put $J/api/BadSql.java <<'X'
+package com.example.app.api;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+public record BadSql(JdbcClient database) {}
+X
+expect_reds "./mvnw -q test -Dtest='*RulesTest'" \
+  "a @Value field is rejected (rule 1)" "noFieldInjection" \
+  "a RestClient made by hand is rejected (rule 29)" "httpClientsComeFromTheConfiguredBuilder" \
+  "SQL in a controller package is rejected (rule 37)" "sqlStaysInInfra" \
+  "a Spring annotation on a use-case is rejected (rule 37)" "useCasesKnowNoFrameworkBeyondTheCdiScope"
+git clean -fdq src
+put $J/domain/Untested.java <<'X'
+package com.example.app.domain;
+
+public final class Untested {
+  public int twice(int n) {
+    return n * 2;
+  }
+}
+X
+# the two plain unit tests cover domain in full, so only the plant is left; no application starts
+# not -q: JaCoCo names the package in a warning
+expect_reds "./mvnw -B verify -Dtest='OrderIdTest,FindOrderTest'" \
+  "an untested domain class fails the coverage tier" "package com.example.app.domain: lines covered ratio is"
+git clean -fdq src
+# every exclusion goes: Maven keeps the first starter's, so dropping a later one brings nothing in
+python3 - <<'PY'
+import re
+s = open('pom.xml').read()
+bare, dropped = re.subn(r'\s*<exclusions>\s*<!-- rule 13.*?</exclusions>', '', s, flags=re.S)
+assert dropped > 0, 'no rule 13 exclusion in the pom'
+open('pom.xml', 'w', newline='\n').write(bare)
+PY
+expect_reds "./mvnw -q validate" "a test starter that brings Mockito is rejected (rule 13)" "No mock library in the pom"
+git checkout -q -- pom.xml
 
 echo
 if [ "$FAILURES" -eq 0 ]; then echo "smoke-test-spring: all checks passed"; else echo "smoke-test-spring: $FAILURES failure(s)"; exit 1; fi
