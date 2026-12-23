@@ -42,11 +42,12 @@ version. Every other role or stack is decided later.
 1. [x] Packaging. `scripts/build-skill-zips.py` reads `stacks/packages.json` and writes a versioned
    `dist/<skill>.zip`, judged after unpacking. Done: 12 selftest cases, CI runs them; a dry run on the
    real doctrine with a stub Vue skill builds. Step 2 adds the manifest and `--check` to CI.
-2. [ ] `atelier-vue`: SKILL.md, `references/vue.md` (layout, SFC rules, composables, routing, server
-   state, forms, i18n, tests), ESLint config. Done: each lint claim probed red on the real toolchain;
-   `smoke-test-vue.sh` green, with one violation per rule rejected; its zip passes step 1.
-3. [ ] `atelier-react`: the same for React without Next, reusing `atomic-design.md`. Done: as step 2,
-   with `smoke-test-react.sh`.
+2. [x] `atelier-vue`: SKILL.md, `references/vue.md`, configs, CI file. `smoke-test-vue.sh` installs from
+   the built zip and plants one violation per claim, all in one ESLint run; a CI job runs it on Linux and
+   Windows. The shared gates (staged lint, privacy, deadline, lifecycle) now read `.vue` files. Not
+   wired in this variant: coverage tiers and mutation testing. Triggering is measured in step 6.
+3. [x] `atelier-react`: the same for React with Vite, `references/atomic-design.md` included, tests through
+   Testing Library. `smoke-test-react.sh` works as the Vue one does.
 4. [ ] `atelier-spring`: SKILL.md, `references/java-spring.md` (web, security, JDBC, Flyway,
    Testcontainers), reusing the Java gates. Done: as step 2, with `smoke-test-spring.sh`.
 5. [ ] `atelier-storybook-vue` and `atelier-storybook-react`: one shared reference (a story per state,

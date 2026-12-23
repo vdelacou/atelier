@@ -101,6 +101,62 @@ jobs:
       # silently disable the design-system enforcement.
       - run: bash scripts/smoke-test-next.sh
 
+  vue-smoke-test:
+    name: vue smoke test (atelier-vue, from its zip, ${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]   # every variant proves itself on Windows too (2026-10-09)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash   # Git Bash on Windows, never the WSL stub
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      # The smoke test calls python3; a Windows image that ships python.exe alone gets a copy
+      # (windows-latest of 2026-10-09 already carries python3.exe, and cp onto it fails).
+      - name: python3 on PATH (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          if ! command -v python3 >/dev/null; then
+            py="$(command -v python)"
+            cp "${py%.exe}.exe" "$(dirname "$py")/python3.exe"
+          fi
+          python3 --version
+      # Installs from the zip a developer receives, on current versions: conforming code passes and
+      # each planted violation is rejected by its own rule.
+      - run: bash scripts/smoke-test-vue.sh
+
+  react-smoke-test:
+    name: react smoke test (atelier-react, from its zip, ${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]   # every variant proves itself on Windows too (2026-10-09)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash   # Git Bash on Windows, never the WSL stub
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      # The smoke test calls python3; a Windows image that ships python.exe alone gets a copy
+      # (windows-latest of 2026-10-09 already carries python3.exe, and cp onto it fails).
+      - name: python3 on PATH (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          if ! command -v python3 >/dev/null; then
+            py="$(command -v python)"
+            cp "${py%.exe}.exe" "$(dirname "$py")/python3.exe"
+          fi
+          python3 --version
+      # Installs from the zip a developer receives, on current versions: conforming code passes and
+      # each planted violation is rejected by its own rule.
+      - run: bash scripts/smoke-test-react.sh
+
   java-smoke-test:
     name: java smoke test (Quarkus variant, all gates, ${{ matrix.os }})
     strategy:
@@ -212,6 +268,7 @@ jobs:
       # the standalone stack zips: a package must unpack into one complete skill. The selftest plants
       # a dead pointer, a missing file, a renamed section and a bad frontmatter, and each must fail.
       - run: python3 scripts/build-skill-zips.py --selftest
+      - run: python3 scripts/build-skill-zips.py --check
       # rule 38's host check proves itself on a fake GitHub (each drift, the opt-out, --apply, the
       # calls gh receives), then reads this repository's own host through this job's read-only
       # token, as a consumer's daily branches.yml does: findings (exit 1) are this repository's
