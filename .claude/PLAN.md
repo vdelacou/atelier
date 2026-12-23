@@ -48,8 +48,10 @@ version. Every other role or stack is decided later.
    wired in this variant: coverage tiers and mutation testing. Triggering is measured in step 6.
 3. [x] `atelier-react`: the same for React with Vite, `references/atomic-design.md` included, tests through
    Testing Library. `smoke-test-react.sh` works as the Vue one does.
-4. [ ] `atelier-spring`: SKILL.md, `references/java-spring.md` (web, security, JDBC, Flyway,
-   Testcontainers), reusing the Java gates. Done: as step 2, with `smoke-test-spring.sh`.
+4. [x] `atelier-spring`: SKILL.md, `references/spring.md`, pom, settings, log redactor, `SpringRulesTest`
+   (field injection, hand-made HTTP clients, SQL in `api`). `smoke-test-spring.sh` builds a service from
+   the zip; H2 stands in there, the skill asks for Testcontainers. The shared `LayerRulesTest` now keeps
+   Spring out of `usecases` too.
 5. [ ] `atelier-storybook-vue` and `atelier-storybook-react`: one shared reference (a story per state,
    accessibility checks, tokens, no network) and one per framework. Done: each smoke builds the
    Storybook and rejects a component with no story and a story with an accessibility fault.

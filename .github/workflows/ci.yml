@@ -201,6 +201,46 @@ jobs:
       # file, -Werror warning, untested class, surviving mutant).
       - run: bash scripts/smoke-test-java.sh
 
+  spring-smoke-test:
+    name: spring smoke test (atelier-spring, from its zip, ${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]   # every variant proves itself on Windows too (2026-10-09)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash   # Git Bash on Windows, never the WSL stub
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          # no `cache: maven`, it requires a pom.xml in the repo, and this
+          # repo's pom is generated at runtime by the smoke test
+      # The shipped pom keys the cache: a run that downloads the
+      # whole Maven world met a 429 from Maven Central on 2026-12-13 and failed every Maven step.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: m2-spring-${{ runner.os }}-${{ hashFiles('stacks/atelier-spring/assets/pom.xml') }}
+          restore-keys: m2-${{ runner.os }}-
+      # The smoke test calls python3; a Windows image that ships python.exe alone gets a copy
+      # (windows-latest of 2026-10-09 already carries python3.exe, and cp onto it fails).
+      - name: python3 on PATH (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          if ! command -v python3 >/dev/null; then
+            py="$(command -v python)"
+            cp "${py%.exe}.exe" "$(dirname "$py")/python3.exe"
+          fi
+          python3 --version
+      # Builds a Spring Boot service from the zip a developer receives; one Maven run carries every
+      # plant that it can report together.
+      - run: bash scripts/smoke-test-spring.sh
+
   conformance-grader-selftest:
     name: conformance grader selftest
     runs-on: ubuntu-latest
