@@ -208,5 +208,102 @@ expect_red "the shipped hook rejects a bare vite script" "rule 5" git commit -m 
 git reset -q --hard HEAD 2>/dev/null; git checkout -q -- . ; git -c core.hooksPath=/dev/null add -A && git -c core.hooksPath=/dev/null commit -qm "chore: fixture"
 expect_ok "bundle budget reads the Vite output" env BUDGET_KB=250 bash scripts/check-bundle-size.sh dist/assets
 
+echo "== planted violations =="
+sed -i.bak "s/'A-2')/'A-9')/" src/page/orders-page.test.ts && rm src/page/orders-page.test.ts.bak
+expect_red "a wrong expectation on a mounted page fails" "A-9" bun run test
+git checkout -q -- src/page/orders-page.test.ts
+printf 'export const n: number = "x";\n' > src/lib/bad-type.ts
+printf '<script setup lang="ts">\nimport ActionButton from "../components/atoms/action-button/index.vue";\n</script>\n<template><ActionButton :label="1" /></template>\n' > src/page/bad-props.vue
+bun run typecheck >"$LOG" 2>&1 || true
+if grep -q 'bad-type.ts' "$LOG" && grep -q 'bad-props.vue' "$LOG"; then pass "typecheck rejects a type error in a script and a wrong prop in a template"; else tail -20 "$LOG"; fail "typecheck missed a planted type error"; fi
+rm src/lib/bad-type.ts src/page/bad-props.vue
+
+# $1 path, $2 rule id, $3 words of the message, $4 content (script body, or a whole SFC)
+: > "$FX.expected"
+plant() { mkdir -p "$(dirname "$1")"; printf '%s\n' "$4" > "$1"; printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "$FX.expected"; }
+script() { printf '<script setup lang="ts">\n%s\n</script>\n\n<template>\n  <p>x</p>\n</template>' "$1"; }
+template() { printf '<script setup lang="ts"></script>\n\n<template>\n  %s\n</template>' "$1"; }
+S=no-restricted-syntax I=@typescript-eslint/no-restricted-imports A=src/components/atoms P=src/page L=src/lib
+plant $L/r01.ts $S 'rule 1' 'export const a = class {};'
+plant $P/r01.vue $S 'rule 1' "$(script 'class A {}
+const a = new A();')"
+plant $L/r02.ts func-style '' 'export function a(): number { return 1; }'
+plant $L/r03.ts @typescript-eslint/consistent-type-definitions '' 'export interface A { a: string }'
+plant $P/r04.vue no-console '' "$(script "console.log('x');")"
+plant $L/r06.ts @typescript-eslint/explicit-function-return-type '' 'export const a = (n: number) => n;'
+plant $L/r07.ts $S 'rule 7' "import { type Ref, ref } from 'vue'; export const a: Ref = ref(1);"
+plant $L/r12.ts $S 'rule 12' 'export const a = import.meta.env.VITE_A;'
+plant $L/r13.test.ts $I 'rule 13' "import { mock } from 'bun:test'; mock();"
+plant $L/r13b.test.ts $I 'rules 5 and 13' "import { vi } from 'vitest'; vi.fn();"
+plant $L/r13c.test.ts $S 'rule 13' "import { expect } from 'bun:test'; expect(1).toHaveBeenCalledWith(1);"
+plant $L/r15.ts @typescript-eslint/ban-ts-comment '' '// @ts-expect-error planted
+export const a = 1;'
+plant $P/r15a.vue local/no-template-suppressions 'rule 15' "$(template '<!-- @vue-ignore --><p>x</p>')"
+plant $P/r15b.vue vue/no-v-html '' "$(template '<!-- eslint-disable-next-line vue/no-v-html -->
+  <p v-html="1" />')"
+plant $L/composables/r17.ts $S 'rule 17' 'export const a = (): void => { try { a(); } catch { a(); } };'
+plant $L/r18.ts $S 'rule 18' 'export const a = (x: number) => (y: number): number => x + y;'
+plant $A/r21a.vue $I 'only `computed`' "$(script "import { ref } from 'vue'; ref(1);")"
+plant $A/r21b.vue $S 'No composable' "$(script 'useOrders();')"
+plant $A/r21c.vue $S 'defineModel' "$(script 'defineModel<string>();')"
+plant $A/r21d.vue $I 'No router' "$(script "import { useRouter } from 'vue-router'; useRouter();")"
+plant $A/r21e.vue $I 'application code' "$(script "import { ok } from '../../lib/result.ts'; ok(1);")"
+plant $A/r21f.vue $S 'browser globals' "$(script "window.scrollTo(0, 0);")"
+plant $A/r21g.vue $S 'fetch is called only' "$(script "void fetch('/a');")"
+plant $P/r21h.vue $S 'fetch is called only' "$(script "void fetch('/a');")"
+plant $A/r21i.vue $I 'No translation' "$(script "import { useI18n } from 'vue-i18n'; useI18n();")"
+plant $P/r22a.vue vue/no-restricted-syntax 'rule 22' "$(template '<p class="p-4">x</p>')"
+plant $P/r22b.vue vue/no-restricted-syntax 'rule 22' "$(template '<p :style="{ margin: 0 }">x</p>')"
+plant $P/r22c.vue vue/no-restricted-block 'rule 22' "$(template '<p>x</p>')
+<style>p { margin: 0; }</style>"
+plant $L/r27.ts $S 'rule 27' 'export const to = (email: string): object => ({ path: "/a", query: { email } });'
+plant $L/r35.ts complexity '' 'export const a = (n: number): boolean => n === 1 || n === 2 || n === 3 || n === 4 || n === 5 || n === 6 || n === 7 || n === 8 || n === 9 || n === 10 || n === 11;'
+plant $A/r37a.vue $I 'rule 37' "$(script "import X from '../organisms/order-list/index.vue'; void X;")"
+plant src/components/molecules/r37b.vue $I 'rule 37' "$(script "import X from '../organisms/order-list/index.vue'; void X;")"
+plant $L/r37c.ts $I 'rule 37' "import X from '../page/orders-page.vue'; export const a = X;"
+plant $L/r37d.ts $I 'test-helpers' "import { x } from '../test-helpers/x.ts'; export const a = x;"
+plant $P/sfc1.vue vue/component-api-style '' '<script lang="ts">
+export default { data: () => ({ a: 1 }) };
+</script>'
+plant $P/sfc2.vue vue/block-lang '' '<script setup>
+const a = 1;
+</script>'
+plant $P/sfc3.vue vue/define-props-declaration '' "$(script "defineProps({ a: String });")"
+plant $P/sfc4.vue vue/no-setup-props-reactivity-loss '' "$(script 'const props = defineProps<{ a: string }>();
+const a = props.a;')"
+plant $A/a11y1.vue vuejs-accessibility/click-events-have-key-events '' "$(template '<div @click="() => {}">x</div>')"
+plant $A/a11y2.vue vuejs-accessibility/alt-text '' "$(template '<img src="/a.png" />')"
+plant $A/a11y3.vue vuejs-accessibility/form-control-has-label '' "$(template '<input type="text" />')"
+bun x eslint --format json > "$FX.json" 2>"$LOG" || true
+python3 - "$FX.json" "$FX.expected" "$FX" <<'PY' >"$LOG" || FAILURES=$((FAILURES + 1))
+import json, os, sys
+found = {os.path.relpath(f['filePath'], os.path.realpath(sys.argv[3])).replace(os.sep, '/'): f['messages'] for f in json.load(open(sys.argv[1]))}
+bad = 0
+for line in open(sys.argv[2]):
+    path, rule, words = line.rstrip('\n').split('\t')
+    hits = [m for m in found.get(path, []) if m['ruleId'] == rule and words in m['message']]
+    bad += not hits
+    print(f"  {'ok:  ' if hits else 'FAIL:'} lint rejects {path} ({rule})" + ('' if hits else f" got {sorted({str(m['ruleId']) + ' ' + m['message'][:90] for m in found.get(path, [])})}"))
+sys.exit(1 if bad else 0)
+PY
+cat "$LOG"; rm -f "$FX.json" "$FX.expected"
+git clean -fdq src
+
+echo "== shared gates read .vue files =="
+mkdir -p src/lib/gateway
+printf '<script setup lang="ts">\nconst to = `/users?email=${user.email}`;\n</script>\n' > src/page/leak.vue
+expect_red "privacy gate, whole tree" "rule 27" bash scripts/check-disciplines.sh --all
+git add src/page/leak.vue; expect_red "privacy gate, staged" "rule 27" bash scripts/check-disciplines.sh
+git reset -q -- src/page/leak.vue; rm src/page/leak.vue
+printf '<script setup lang="ts">\nvoid fetch("/a");\n</script>\n' > src/lib/gateway/late.vue
+expect_red "deadline gate, whole tree" "rule 29" bash scripts/check-disciplines.sh --all
+git add src/lib/gateway/late.vue; expect_red "deadline gate, staged" "rule 29" bash scripts/check-disciplines.sh
+git reset -q -- src/lib/gateway/late.vue; rm src/lib/gateway/late.vue
+printf '<script setup lang="ts">\nvoid db.delete(users);\n</script>\n' > src/page/drop.vue
+expect_red "data lifecycle gate, whole tree" "rule 30" bash scripts/check-disciplines.sh --all
+rm src/page/drop.vue
+printf '<script setup lang="ts">\nconsole.log(1);\n</script>\n' > src/page/log.vue; git add src/page/log.vue
+expect_red "staged lint reads a .vue file" "no-console" bash scripts/lint-staged.sh
+
 echo
 if [ "$FAILURES" -eq 0 ]; then echo "smoke-test-vue: all checks passed"; else echo "smoke-test-vue: $FAILURES failure(s)"; exit 1; fi
