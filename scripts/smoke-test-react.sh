@@ -220,5 +220,88 @@ expect_red "the shipped hook rejects a bare vite script" "rule 5" git commit -m 
 git reset -q --hard HEAD 2>/dev/null; git checkout -q -- . ; git -c core.hooksPath=/dev/null add -A && git -c core.hooksPath=/dev/null commit -qm "chore: fixture"
 expect_ok "bundle budget reads the Vite output" env BUDGET_KB=250 bash scripts/check-bundle-size.sh dist/assets
 
+echo "== planted violations =="
+sed -i.bak "s/toEqual(\['A-1', 'A-2'\])/toEqual(['A-9'])/" src/page/orders-page.test.tsx && rm src/page/orders-page.test.tsx.bak
+expect_red "a wrong expectation on a mounted page fails" "A-9" bun run test
+git checkout -q -- src/page/orders-page.test.tsx
+printf 'export const n: number = "x";\n' > src/lib/bad-type.ts
+printf 'import { ActionButton } from "../components/atoms/action-button/index.tsx";\nexport const a = <ActionButton label={1} onPress={() => {}} />;\n' > src/page/bad-props.tsx
+bun run typecheck >"$LOG" 2>&1 || true
+if grep -q 'bad-type.ts' "$LOG" && grep -q 'bad-props.tsx' "$LOG"; then pass "typecheck rejects a type error in a script and a wrong prop in JSX"; else tail -20 "$LOG"; fail "typecheck missed a planted type error"; fi
+rm src/lib/bad-type.ts src/page/bad-props.tsx
+
+# $1 path, $2 rule id, $3 words of the message, $4 content
+: > "$FX.expected"
+plant() { mkdir -p "$(dirname "$1")"; printf '%s\n' "$4" > "$1"; printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "$FX.expected"; }
+S=no-restricted-syntax I=@typescript-eslint/no-restricted-imports A=src/components/atoms P=src/page L=src/lib
+plant $L/r01.ts $S 'rule 1' 'export const a = class {};'
+plant $P/r01.tsx $S 'rule 1' 'export class A {}'
+plant $L/r02.ts func-style '' 'export function a(): number { return 1; }'
+plant $L/r03.ts @typescript-eslint/consistent-type-definitions '' 'export interface A { a: string }'
+plant $P/r04.tsx no-console '' "console.log('x');"
+plant $L/r06.ts @typescript-eslint/explicit-function-return-type '' 'export const a = (n: number) => n;'
+plant $L/r07.ts $S 'rule 7' "import { type FC, useState } from 'react'; export const a: [FC, unknown] = [() => null, useState];"
+plant $L/r12.ts $S 'rule 12' 'export const a = import.meta.env.VITE_A;'
+plant $L/r13.test.ts $I 'rule 13' "import { mock } from 'bun:test'; mock();"
+plant $L/r13b.test.tsx $I 'rules 5 and 13' "import { vi } from 'vitest'; vi.fn();"
+plant $L/r13c.test.tsx $S 'rule 13' "import { expect } from 'bun:test'; expect(1).toHaveBeenCalledWith(1);"
+plant $L/r15.ts @typescript-eslint/ban-ts-comment '' '// @ts-expect-error planted
+export const a = 1;'
+plant $P/r15.tsx react/no-danger '' '// eslint-disable-next-line react/no-danger
+export const A = <p dangerouslySetInnerHTML={{ __html: "x" }} />;'
+plant $L/hooks/r17.ts $S 'rule 17' 'export const a = (): void => { try { a(); } catch { a(); } };'
+plant $L/r18.ts $S 'rule 18' 'export const a = (x: number) => (y: number): number => x + y;'
+plant $A/r21a.tsx $I 'only types and Fragment' "import { useState } from 'react'; useState(1);"
+plant $A/r21a2.tsx $S 'No hook' "import * as React from 'react'; React.useState(1);"
+plant $A/r21b.tsx $S 'No hook' "useOrders();"
+plant $A/r21c.tsx $S 'No hook' "use(context);"
+plant $A/r21d.tsx $I 'No router' "import { Link } from 'react-router'; void Link;"
+plant $A/r21e.tsx $I 'application code' "import { ok } from '../../lib/result.ts'; ok(1);"
+plant $A/r21f.tsx $S 'browser globals' "window.scrollTo(0, 0);"
+plant $A/r21g.tsx $S 'fetch is called only' "void fetch('/a');"
+plant $P/r21h.tsx $S 'fetch is called only' "void fetch('/a');"
+plant $A/r21i.tsx $I 'No translation' "import { useTranslation } from 'react-i18next'; useTranslation();"
+plant $P/r22a.tsx $S 'rule 22' 'export const a = <p className="p-4">x</p>;'
+plant $P/r22b.tsx $S 'rule 22' 'export const a = <p style={{ margin: 0 }}>x</p>;'
+plant $L/r22c.tsx $S 'rule 22' 'export const a = <p className="p-4">x</p>;'
+plant $L/r27.ts $S 'rule 27' 'export const to = (email: string): object => ({ path: "/a", query: { email } });'
+plant $L/r35.ts complexity '' 'export const a = (n: number): boolean => n === 1 || n === 2 || n === 3 || n === 4 || n === 5 || n === 6 || n === 7 || n === 8 || n === 9 || n === 10 || n === 11;'
+plant $A/r37a.tsx $I 'rule 37' "import { OrderList } from '../organisms/order-list/index.tsx'; void OrderList;"
+plant src/components/molecules/r37b.tsx $I 'rule 37' "import { OrderList } from '../organisms/order-list/index.tsx'; void OrderList;"
+plant $L/r37c.ts $I 'rule 37' "import { OrdersPage } from '../page/orders-page.tsx'; export const a = OrdersPage;"
+plant $L/r37d.ts $I 'test-helpers' "import { x } from '../test-helpers/x.ts'; export const a = x;"
+plant $L/hooks/use-r1.ts react-hooks/rules-of-hooks '' "import { useState } from 'react'; export const useA = (on: boolean): void => { if (on) useState(1); };"
+plant $L/hooks/use-r2.tsx react-hooks/exhaustive-deps '' "import { useEffect } from 'react'; export const useA = (go: () => void): void => { useEffect(() => { go(); }, []); };"
+plant $A/key1.tsx react/jsx-key '' 'export const a = [1].map((n) => <p>{n}</p>);'
+plant $A/key2.tsx react/no-array-index-key '' 'export const a = [1].map((n, index) => <p key={index}>{n}</p>);'
+plant $A/type1.tsx react/button-has-type '' 'export const a = <button>x</button>;'
+plant $A/a11y1.tsx jsx-a11y/click-events-have-key-events '' 'export const a = <div onClick={() => {}}>x</div>;'
+plant $A/a11y2.tsx jsx-a11y/alt-text '' 'export const a = <img src="/a.png" />;'
+plant $A/a11y3.tsx jsx-a11y/control-has-associated-label '' 'export const a = <button type="button" />;'
+bun x eslint --format json > "$FX.json" 2>"$LOG" || true
+python3 - "$FX.json" "$FX.expected" "$FX" <<'PY' >"$LOG" || FAILURES=$((FAILURES + 1))
+import json, os, sys
+found = {os.path.relpath(f['filePath'], os.path.realpath(sys.argv[3])).replace(os.sep, '/'): f['messages'] for f in json.load(open(sys.argv[1]))}
+bad = 0
+for line in open(sys.argv[2]):
+    path, rule, words = line.rstrip('\n').split('\t')
+    hits = [m for m in found.get(path, []) if m['ruleId'] == rule and words in m['message']]
+    bad += not hits
+    print(f"  {'ok:  ' if hits else 'FAIL:'} lint rejects {path} ({rule})" + ('' if hits else f" got {sorted({str(m['ruleId']) + ' ' + m['message'][:90] for m in found.get(path, [])})}"))
+sys.exit(1 if bad else 0)
+PY
+cat "$LOG"; rm -f "$FX.json" "$FX.expected"
+git clean -fdq src
+
+echo "== shared gates read .tsx files =="
+printf 'export const to = `/users?email=${user.email}`;\n' > src/page/leak.tsx && git add src/page/leak.tsx
+expect_red "privacy gate, staged" "rule 27" bash scripts/check-disciplines.sh
+git reset -q -- src/page/leak.tsx; rm src/page/leak.tsx
+printf 'void fetch("/a");\n' > src/lib/gateway/late.ts
+expect_red "deadline gate, whole tree" "rule 29" bash scripts/check-disciplines.sh --all
+rm src/lib/gateway/late.ts
+printf 'console.log(1);\n' > src/page/log.tsx; git add src/page/log.tsx
+expect_red "staged lint reads a .tsx file" "no-console" bash scripts/lint-staged.sh
+
 echo
 if [ "$FAILURES" -eq 0 ]; then echo "smoke-test-react: all checks passed"; else echo "smoke-test-react: $FAILURES failure(s)"; exit 1; fi
