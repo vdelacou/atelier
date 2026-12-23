@@ -1,0 +1,57 @@
+# .github/workflows/ci.yml for the Vue variant: the gates nobody can skip with --no-verify.
+#
+# Actions are pinned to major tags for readability; pin to a commit SHA in a real repository.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    # ready_for_review: a draft marked ready runs CI again, so land.yml sees it pass
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    env:
+      # The left side of the pushed range for the two commit gates. On a push to main HEAD
+      # already equals origin/main, so without this they would check an empty range and
+      # pass vacuously. Empty on a pull request (the base ref wins).
+      GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+      # The gzipped ceiling of the build, in KB (canon 17.7); a bump is a reviewed change.
+      BUDGET_KB: 250
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # full history for the gitleaks history scan and the commit gates
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile # lockfile drift fails here (canon 5.3)
+      - name: commit messages (Conventional Commits, the hook's own validator, rule 23)
+        run: bash scripts/check-commit-messages.sh
+      - name: commit size per commit in the range (gate 1 / canon 8.1)
+        run: bash scripts/check-commit-range.sh
+      - name: package.json (rules 5 and 19, no latest, no foreign lockfile, no node or npm in scripts)
+        run: bash scripts/check-package-json.sh
+      - name: install gitleaks (pinned and checksum-verified; not preinstalled on ubuntu runners)
+        run: |
+          curl -sSfL -o gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          # SHA-256 from the release's gitleaks_8.30.1_checksums.txt; a version bump changes both lines
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks && sudo install gitleaks /usr/local/bin/ && rm gitleaks gitleaks.tar.gz
+      - name: secret scan (full history)
+        run: gitleaks git --ignore-gitleaks-allow --redact --no-banner
+      - name: discipline tripwires (rules 27, 29, 30, the whole tree)
+        run: bash scripts/check-disciplines.sh --all
+      - name: tests (random order, rule 36)
+        run: bun run test
+      - name: lint (zero errors AND zero warnings, rule 15)
+        run: bun run lint
+      - name: typecheck
+        run: bun run typecheck
+      - name: build
+        run: bun run build
+      - name: README Verify block runs (canon 12.1, references/governance.md)
+        run: bash scripts/check-docs.sh
+      - name: bundle budget (gzipped JavaScript, canon 17.7)
+        run: bash scripts/check-bundle-size.sh dist/assets
