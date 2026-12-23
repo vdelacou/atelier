@@ -12,6 +12,7 @@ such pointer; a pointer that is neither shipped nor declared absent fails the bu
 
   python3 scripts/build-skill-zips.py             build every package into dist/
   python3 scripts/build-skill-zips.py --check     build into a temporary folder, keep nothing
+  python3 scripts/build-skill-zips.py --out DIR   build into DIR (the smoke tests install from it)
   python3 scripts/build-skill-zips.py --selftest  prove each check can fail
 """
 import json
@@ -62,12 +63,12 @@ def assemble(root, name, spec, version, out):
     if spec.get('sections'):
         (target / 'references').mkdir(parents=True, exist_ok=True)
         body = sections_of((main / 'SKILL.md').read_text('utf-8'), spec['sections'])
-        (target / 'references/standard.md').write_text('# The atelier standard\n\n' + body, 'utf-8')
+        (target / 'references/standard.md').write_text('# The atelier standard\n\n' + body, 'utf-8', newline='\n')
     # only the shared text is rewritten: a stack's own file has no excuse for a dead pointer
     for path in target.rglob('*.md'):
-        path.write_text(replace_absent(path.read_text('utf-8'), spec.get('absent', {})), 'utf-8')
+        path.write_text(replace_absent(path.read_text('utf-8'), spec.get('absent', {})), 'utf-8', newline='\n')
     shutil.copytree(own, target, dirs_exist_ok=True)
-    (target / 'VERSION').write_text(version + '\n', 'utf-8')
+    (target / 'VERSION').write_text(version + '\n', 'utf-8', newline='\n')
 
 
 def write_zip(folder, archive):
@@ -156,7 +157,7 @@ def selftest():
             files['stacks/packages.json'] = json.dumps(packages)
             for path, body in files.items():
                 (root / path).parent.mkdir(parents=True, exist_ok=True)
-                (root / path).write_text(body, 'utf-8')
+                (root / path).write_text(body, 'utf-8', newline='\n')
             failures, _ = build(root, '1.0.0', root / 'dist')
             ok = (not failures) if expect is None else any(expect in f for f in failures) and not (root / 'dist/s-one.zip').exists()
             if expect is None and ok:
@@ -193,11 +194,12 @@ def selftest():
 def main(args):
     if args == ['--selftest']:
         return selftest()
-    if args not in ([], ['--check']):
+    to_folder = len(args) == 2 and args[0] == '--out'
+    if args not in ([], ['--check']) and not to_folder:
         print(__doc__, file=sys.stderr)
         return 2
     with tempfile.TemporaryDirectory() as tmp:
-        failures, count = build(ROOT, version_of(ROOT), Path(tmp) if args else ROOT / 'dist')
+        failures, count = build(ROOT, version_of(ROOT), Path(args[1]) if to_folder else Path(tmp) if args else ROOT / 'dist')
     for failure in failures:
         print(f'  ╳ {failure}', file=sys.stderr)
     print(f'build-skill-zips: {count} package(s), {len(failures)} problem(s)')
@@ -205,4 +207,7 @@ def main(args):
 
 
 if __name__ == '__main__':
+    # a Windows runner prints cp1252, which has no check mark
+    sys.stdout.reconfigure(encoding='utf-8')
+    sys.stderr.reconfigure(encoding='utf-8')
     sys.exit(main(sys.argv[1:]))
