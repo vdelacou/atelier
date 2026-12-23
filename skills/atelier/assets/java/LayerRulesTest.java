@@ -101,6 +101,7 @@ final class LayerRulesTest {
               "jakarta.ws.rs..",
               "jakarta.persistence..",
               "io.quarkus..",
+              "org.springframework..",
               "org.hibernate..",
               "org.eclipse.microprofile..",
               "io.smallrye..",
