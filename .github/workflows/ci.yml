@@ -209,6 +209,9 @@ jobs:
       # bootstrap reference; non-preinstalled binaries get an install step.
       - run: bash scripts/check-workflow-assets.sh --selftest
       - run: bash scripts/check-workflow-assets.sh
+      # the standalone stack zips: a package must unpack into one complete skill. The selftest plants
+      # a dead pointer, a missing file, a renamed section and a bad frontmatter, and each must fail.
+      - run: python3 scripts/build-skill-zips.py --selftest
       # rule 38's host check proves itself on a fake GitHub (each drift, the opt-out, --apply, the
       # calls gh receives), then reads this repository's own host through this job's read-only
       # token, as a consumer's daily branches.yml does: findings (exit 1) are this repository's
