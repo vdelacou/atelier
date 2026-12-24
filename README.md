@@ -18,7 +18,7 @@ None of that is a model failing. It is the absence of a standard the agent can b
 
 **Enforcement.** The rules that can be lint are lint: the style bans, the layer dependency table, the no-inline-ignore rule, complexity at most 10. The rest are hooks, tripwires and CI: a fast pre-commit that caps commit size, blocks unpinned dependencies and secrets, lints the staged files and typechecks; a `commit-msg` hook for Conventional Commits; tripwires for personal data in logs and URLs, network calls without a deadline, routes without a cross-tenant test, hard deletes; a range gate that refuses merge commits and a daily watchdog for branches left behind after they land or kept past a day; a Claude Code Stop hook that hands a reply breaking the house style (an em dash, a bold lead-in) back to the agent for one rewrite; CI that runs the full suite, per-tier coverage and mutation on the changed files as the merge gate. All of it ships as copyable assets.
 
-**Proof.** Three evals measure the skill against an unaided agent on the same tasks: the code it writes, the reviews it gives, and the memory it cleans up. Three smoke tests replay the install on the current unpinned toolchain and prove every gate both passes and blocks its target violation. A conformance matrix pins the doctrine to a written 120-point canon with file-and-line citations that CI keeps honest ([the canon](#built-on-a-written-canon)). The numbers are [below](#how-we-know-it-works).
+**Proof.** Three evals measure the skill against an unaided agent on the same tasks: the code it writes, the reviews it gives, and the memory it cleans up. Smoke tests replay the install on the current unpinned toolchain and prove every gate both passes and blocks its target violation. A conformance matrix pins the doctrine to a written 120-point canon with file-and-line citations that CI keeps honest ([the canon](#built-on-a-written-canon)). The numbers are [below](#how-we-know-it-works).
 
 ## See the difference
 
@@ -101,6 +101,26 @@ The skill detects the variant from the tree and reads the matching reference. Sa
 | Next.js monorepo | Bun workspaces, Atomic Design with a logic-free design system, Tailwind v4 sealed inside `src/components/**`, i18n route groups, static export, a bundle budget | `packages/*` with Bun workspaces, or `next.config.ts` |
 | Java (Quarkus) | Records and a sealed `Result`, ports as small interfaces with hand-written fakes, Maven wrapper with exact pins, Spotless, JaCoCo tiers, PIT, Flyway expand-contract, ArchUnit layer rules, authenticated-by-default resources | `pom.xml` with `src/main/java/**` |
 
+### Vue, plain React, Spring Boot or Storybook
+
+These stacks have their own skill, each a single zip that holds the whole standard for that stack. Give a developer the zip of their stack and nothing else.
+
+| The developer works on | Zip |
+|:---|:---|
+| A Vue application | `atelier-vue.zip` |
+| A React application without Next.js | `atelier-react.zip` |
+| A Spring Boot service | `atelier-spring.zip` |
+| A Vue component library in Storybook | `atelier-storybook-vue.zip` |
+| A React component library in Storybook | `atelier-storybook-react.zip` |
+
+Install one by unpacking it into the skills folder, then follow the bootstrap checklist of its stack reference:
+
+```bash
+unzip atelier-vue.zip -d ~/.claude/skills/
+```
+
+`python3 scripts/build-skill-zips.py` builds the five into `dist/`. The skills CLI does not install them, because their folders in `stacks/` lack the shared files. Someone who builds both pages and the component library takes two zips. Add the main suite only for work in Bun, Next.js or Quarkus repos too.
+
 ## Five skills, five moments
 
 | Skill | When | Trigger | Outcome |
@@ -160,7 +180,7 @@ Each eval runs the same tasks with and without the skill on Claude Opus and grad
 
 The gap is widest on the rules that hurt most in production. The unaided agent never once preferred soft delete to a hard `DELETE`, in either eval (0 of 20 checks over five isolated passes), and put a port in front of a dependency in 2 of 20.
 
-Eight CI jobs run on every push to this repo: the canon drift and citation gates, the grader selftests, and three smoke tests that replay the install on the current unpinned toolchain and prove each shipped gate green on a conforming tree and red on its target violation. A new ESLint, TypeScript, Stryker, Next or Maven-plugin major that breaks an asset fails here before it reaches you. A [field test](field-test.md) on a real consumer repo found the defects the evals could not, and each became a fix.
+Twelve CI jobs run on every push to this repo: the canon drift and citation gates, the grader selftests, and seven smoke tests that replay the install on the current unpinned toolchain and prove each shipped gate green on a conforming tree and red on its target violation. A new ESLint, TypeScript, Stryker, Next or Maven-plugin major that breaks an asset fails here before it reaches you. A [field test](field-test.md) on a real consumer repo found the defects the evals could not, and each became a fix.
 
 ## Questions you will have
 
@@ -190,7 +210,7 @@ python3 scripts/check-matrix-drift.py
 bash scripts/check-workflow-assets.sh
 ```
 
-The slow ones are `bash scripts/smoke-test.sh`, `smoke-test-next.sh` and `smoke-test-java.sh`; the Java one needs JDK 21+ and Maven.
+The slow ones are `bash scripts/smoke-test.sh`, `smoke-test-next.sh`, `smoke-test-java.sh`, `smoke-test-{vue,react,spring}.sh` and `smoke-test-storybook.sh vue|react`; the Java and Spring ones need JDK 21+ and Maven.
 
 ## Lineage
 

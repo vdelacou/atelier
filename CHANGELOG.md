@@ -6,6 +6,24 @@ whole, not any single skill.
 
 ## [Unreleased]
 
+### Added
+
+- Five standalone skills, each one zip that holds the whole standard for its stack: `atelier-vue`,
+  `atelier-react`, `atelier-spring`, `atelier-storybook-vue` and `atelier-storybook-react`.
+  `scripts/build-skill-zips.py` builds them from `stacks/` and the shared files, and a smoke test per
+  stack installs from the zip and sees each planted violation rejected.
+- `check-stories.ts`, in the Storybook zips, opens every built story in a browser and fails on an
+  accessibility fault, a crash, a failing play function, a network call or a component with no story.
+
+### Changed
+
+- The `atelier` description excludes Vue, plain React and Spring repos. Installed alone it used to
+  load for every question there.
+- The pre-commit, privacy, deadline and data-lifecycle gates read `.vue` files. Re-copy
+  `pre-commit`, `lint-staged.sh`, `check-pii-channels.sh`, `check-io-deadlines.sh` and
+  `check-data-lifecycle.sh` where Vue files exist.
+- `LayerRulesTest` keeps Spring out of `usecases`.
+
 ### Fixed
 
 - atelier-review-me now says the shared `StepError` carries plain strings by design. One of the six

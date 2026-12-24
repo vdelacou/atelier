@@ -57,8 +57,10 @@ version. Every other role or stack is decided later.
    own files. The check opens each built story in headless Chromium through Bun and reads the
    accessibility add-on's verdict; Storybook calls a story with a failing play function a success, so
    the script reads that exception too. `smoke-test-storybook.sh vue|react` proves both.
-6. [ ] Routing. Trigger sets for the five skills, run with the whole suite registered, and with each
-   skill alone as a zip user has it. Done: each query loads the expected skill; `atelier` no longer
-   claims a Vue, plain React or Spring repository.
-7. [ ] Companions and docs: sweep the four companions for stale echoes, README (which zip for whom, how to
-   install), CHANGELOG, CLAUDE.md. Done: the frontmatter, citation, drift and em-dash gates pass.
+6. [x] Routing, measured 2026-12-24. Whole suite: 25/25 on the new sets, 16/16 on `suite-routing`.
+   Each stack skill alone: 24/24. `atelier` alone in a Vue, React or Spring repo loaded 12 times in 12;
+   with the new exclusion, 5 in 24. Its own sets still read 31/31 and 3/3.
+7. [x] Companions, README, CHANGELOG and CLAUDE.md.
+
+Left for the release: the tier-2 conformance pass that a description change asks for, the version
+number, and the five zips attached to the GitHub release.

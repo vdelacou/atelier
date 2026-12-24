@@ -2,6 +2,18 @@
 
 Journal of mistakes, decisions, and gotchas for this repo, newest first. Append-only between compaction passes: supersede a decision with a newer `[decision]`; only an approved compaction pass rewrites or retires entries, into `.claude/lessons.archive.md`. Format and triggers: `skills/atelier/references/lessons.md`.
 
+## [gotcha] 2026-12-24 | a tool's own "success" can hide the failure it just saw
+
+Storybook 11 reports `status: success` in `storyFinished` for a story whose play function threw or whose render crashed; only `playFunctionThrewException` and `storyThrewException` tell. A probe with one planted fault per kind found it before the gate was written. In the same week a planted Mockito violation passed for the opposite reason: Maven keeps the exclusions of the first declared starter, so removing a later one plants nothing.
+
+Rule for next time: plant one fault of every kind the gate names, and prove the plant itself is a violation.
+
+## [gotcha] 2026-12-24 | append to a tuned description, never reword it
+
+A rewrite of the `atelier` description that also touched its "Use for" sentence cost two queries (8/10 against 10/10); the original text with one short exclusion appended lost none. "Not for" and "NEVER in" measured the same (21/24, 19/24).
+
+Rule for next time: keep the old text, append the exclusion, and compare both texts on the queries that moved, ten runs each.
+
 ## [gotcha] 2026-12-22 | a GitHub concurrency group queues one run, not all of them
 
 `cancel-in-progress: false` protects the running job only: the group holds one waiting run, and a newer arrival cancels it. `land.yml` relied on the opposite, so when three pull requests finished CI together the land run of green PR #44 was cancelled with zero jobs and nothing retried it. A group on the workflow is worse, since runs whose job is then skipped take the waiting place too. The lock now sits on the job, with `queue: max`, which keeps up to 100 waiting runs in order.

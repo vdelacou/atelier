@@ -62,7 +62,9 @@ tree. What binds work HERE is the authoring and process discipline below.
   or to a shared reference or asset; `bash scripts/smoke-test-{vue,react,spring}.sh`
   or `smoke-test-storybook.sh vue|react` after a config or gate edit.
 - `bash scripts/trigger-eval/run.sh <set> <skill-dir> [fixture] [runs]` after any SKILL.md
-  description edit (a description is a triggering contract).
+  description edit (a description is a triggering contract). `TRIGGER_EVAL_SUITE` registers
+  the other skills, `TRIGGER_EVAL_ALONE=1` measures one skill as a zip user has it; the stack sets run on
+  `probe-root-{vue,react,spring}`, and `atelier-outside.json` there should stay quiet (5 of 24 loaded on 2026-12-24).
 - `python3 scripts/review-eval/grade.py --selftest` (fast; the CI review-grader gate). The full
   eval: `bash scripts/review-eval/run.sh`, then `python3 scripts/review-eval/grade.py <runs-dir>`;
   the Java variant is `REVIEW_VARIANT=java bash scripts/review-eval/run.sh`, graded with
