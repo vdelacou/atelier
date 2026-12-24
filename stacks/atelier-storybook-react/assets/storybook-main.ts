@@ -5,8 +5,8 @@ const config: StorybookConfig = {
   addons: ['@storybook/addon-a11y'],
   framework: '@storybook/react-vite',
   core: { disableTelemetry: true },
-  // Bun hard-links node_modules to its cache, and on Windows the "real path" of a hard link can be the
-  // copy in the cache, from where no other package resolves. So Vite keeps the path it found.
-  viteFinal: (options) => ({ ...options, resolve: { ...options.resolve, preserveSymlinks: process.platform === 'win32' } }),
+  // Storybook asks the runtime where react-dom lives and forces Vite to use the answer. Bun on Windows
+  // answers with its global cache, from where no other package resolves. No answer: Vite looks itself.
+  resolvedReact: () => ({}),
 };
 export default config;
