@@ -1,0 +1,14 @@
+{
+  "scripts": {
+    "storybook": "bunx --bun storybook dev --port 6006",
+    "storybook:build": "bunx --bun storybook build",
+    "storybook:check": "bun scripts/check-stories.ts"
+  },
+  "devDependencies": {
+    "@storybook/addon-a11y": "^11.1.0",
+    "@storybook/react-vite": "^11.1.0",
+    "eslint-plugin-storybook": "^11.1.0",
+    "playwright": "^1.66.1",
+    "storybook": "^11.1.0"
+  }
+}

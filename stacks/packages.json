@@ -266,5 +266,17 @@
       "assets/result.ts": "a TypeScript-only file (not in this package)",
       "assets/stryker.conf.json": "a TypeScript-only file (not in this package)"
     }
+  },
+  "atelier-storybook-vue": {
+    "extends": [
+      "atelier-vue",
+      "storybook"
+    ]
+  },
+  "atelier-storybook-react": {
+    "extends": [
+      "atelier-react",
+      "storybook"
+    ]
   }
 }
