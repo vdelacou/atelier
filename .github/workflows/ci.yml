@@ -72,11 +72,12 @@ jobs:
       - run: bash scripts/smoke-test.sh
 
   next-smoke-test:
-    name: next.js smoke test (rules 21-22 enforcement, ${{ matrix.os }})
+    name: next.js smoke test (${{ matrix.skill }}, ${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]   # every variant proves itself on Windows too (2026-10-09)
+        skill: [atelier, atelier-next]   # the main skill's files, then the standalone zip's
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
@@ -99,7 +100,7 @@ jobs:
       # references/nextjs-monorepo.md, then asserts conforming code passes and
       # rule 21/22 violations are caught, so a future ESLint/Next major can't
       # silently disable the design-system enforcement.
-      - run: bash scripts/smoke-test-next.sh
+      - run: bash scripts/smoke-test-next.sh ${{ matrix.skill }}
 
   vue-smoke-test:
     name: vue smoke test (atelier-vue, from its zip, ${{ matrix.os }})
