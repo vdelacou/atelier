@@ -1,0 +1,24 @@
+# .github/workflows/storybook.yml: every story renders, passes the accessibility check and uses no network.
+#
+# Actions are pinned to major tags for readability; pin to a commit SHA in a real repository.
+name: storybook
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+jobs:
+  stories:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: browser (the version that the lockfile's playwright names)
+        run: bunx --bun playwright install --with-deps --only-shell chromium
+      - run: bun run storybook:build
+      - run: bun run storybook:check
