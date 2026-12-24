@@ -52,9 +52,11 @@ version. Every other role or stack is decided later.
    (field injection, hand-made HTTP clients, SQL in `api`). `smoke-test-spring.sh` builds a service from
    the zip; H2 stands in there, the skill asks for Testcontainers. The shared `LayerRulesTest` now keeps
    Spring out of `usecases` too.
-5. [ ] `atelier-storybook-vue` and `atelier-storybook-react`: one shared reference (a story per state,
-   accessibility checks, tokens, no network) and one per framework. Done: each smoke builds the
-   Storybook and rejects a component with no story and a story with an accessibility fault.
+5. [x] `atelier-storybook-vue` and `atelier-storybook-react`: `stacks/storybook/` holds what they share
+   (reference, `check-stories.ts`, lint rules, workflow), `extends` in the manifest adds the framework's
+   own files. The check opens each built story in headless Chromium through Bun and reads the
+   accessibility add-on's verdict; Storybook calls a story with a failing play function a success, so
+   the script reads that exception too. `smoke-test-storybook.sh vue|react` proves both.
 6. [ ] Routing. Trigger sets for the five skills, run with the whole suite registered, and with each
    skill alone as a zip user has it. Done: each query loads the expected skill; `atelier` no longer
    claims a Vue, plain React or Spring repository.

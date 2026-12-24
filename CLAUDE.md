@@ -26,9 +26,11 @@ tree. What binds work HERE is the authoring and process discipline below.
   (the doctrine, one file per concern) and `assets/` (copyable gate scripts + Java exemplars).
 - `skills/atelier-{greenfield,review-me,grill-me,distill}/` are the companion skills.
 - `stacks/<skill>/` holds the standalone stack skills (`atelier-vue`, `atelier-react`,
-  `atelier-spring`), incomplete on their own:
+  `atelier-spring`, `atelier-storybook-vue`, `atelier-storybook-react`), incomplete on their own:
   `stacks/packages.json` names the shared files each needs and `scripts/build-skill-zips.py` builds
-  `dist/<skill>.zip`, the only thing a developer installs. `scripts/smoke-test-{vue,react,spring}.sh` install from it.
+  `dist/<skill>.zip`, the only thing a developer installs. `scripts/smoke-test-{vue,react,spring}.sh` and
+  `smoke-test-storybook.sh vue|react` install from it. `stacks/storybook/` is no skill: the files both
+  Storybook skills share, which `extends` in the manifest lays down with those of their framework.
 - `scripts/` holds the harnesses: three `smoke-test*.sh` (Bun/Next/Java, CI jobs, each proving the
   gates pass AND block their target violation), and four evals that run locally, never in CI (only
   their graders' selftests do): `trigger-eval/` (does the skill load; suite
@@ -57,7 +59,8 @@ tree. What binds work HERE is the authoring and process discipline below.
 - `bash scripts/smoke-test.sh` / `smoke-test-next.sh` / `smoke-test-java.sh` (the CI e2e gates;
   Java needs JDK 21+ and mvn; each takes minutes on first run for dependency downloads).
 - `python3 scripts/build-skill-zips.py --check` (fast; CI; `--selftest`) after an edit to `stacks/**`,
-  or to a shared reference or asset; `bash scripts/smoke-test-{vue,react,spring}.sh` after a config or gate edit.
+  or to a shared reference or asset; `bash scripts/smoke-test-{vue,react,spring}.sh`
+  or `smoke-test-storybook.sh vue|react` after a config or gate edit.
 - `bash scripts/trigger-eval/run.sh <set> <skill-dir> [fixture] [runs]` after any SKILL.md
   description edit (a description is a triggering contract).
 - `python3 scripts/review-eval/grade.py --selftest` (fast; the CI review-grader gate). The full
@@ -97,8 +100,8 @@ tree. What binds work HERE is the authoring and process discipline below.
 - `bash scripts/eval-preflight.sh --selftest` (fast; CI, in the conformance grader job): a fake
   `claude` proves the preflight stops a pass on a 403, a transport error, a non-zero exit, another
   answer or a hang past its cap.
-- CI (`.github/workflows/ci.yml`) runs eleven jobs on every push (frontmatter, the em-dash
-  gate, the six smoke tests, each on Linux and on Windows in Git Bash, two
+- CI (`.github/workflows/ci.yml`) runs twelve jobs on every push (frontmatter, the em-dash
+  gate, the seven smoke tests, each on Linux and on Windows in Git Bash, two
   grader-selftest jobs (conformance with the selector,
   the judge and the eval preflight; review with distill and the reply probe), matrix drift with the citation,
   workflow-asset, staleness, host-check, isolation-guard and pin-advisory selftests, then a read of this repository's own host

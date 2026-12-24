@@ -157,6 +157,35 @@ jobs:
       # each planted violation is rejected by its own rule.
       - run: bash scripts/smoke-test-react.sh
 
+  storybook-smoke-test:
+    name: storybook smoke test (${{ matrix.framework }}, from its zip, ${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]   # every variant proves itself on Windows too (2026-10-09)
+        framework: [vue, react]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash   # Git Bash on Windows, never the WSL stub
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      # The smoke test calls python3; a Windows image that ships python.exe alone gets a copy
+      # (windows-latest of 2026-10-09 already carries python3.exe, and cp onto it fails).
+      - name: python3 on PATH (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          if ! command -v python3 >/dev/null; then
+            py="$(command -v python)"
+            cp "${py%.exe}.exe" "$(dirname "$py")/python3.exe"
+          fi
+          python3 --version
+      # Installs from the zip a developer receives, on current versions: conforming code passes and
+      # each planted violation is rejected by its own rule.
+      - run: bash scripts/smoke-test-storybook.sh ${{ matrix.framework }}
+
   java-smoke-test:
     name: java smoke test (Quarkus variant, all gates, ${{ matrix.os }})
     strategy:
