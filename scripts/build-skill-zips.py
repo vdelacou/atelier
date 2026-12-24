@@ -7,6 +7,10 @@ which win over a shared file of the same name, and generates references/standard
 SKILL.md sections. The stack sources live in stacks/, not skills/, because an install CLI that
 scans skills/ would offer them without the shared files.
 
+"extends" names other folders of stacks/ whose files (never their SKILL.md) are laid down before the
+stack's own; a folder that is itself a package also passes on its manifest lists. That is how the
+two Storybook skills share one checker, and each reuses the lint and build files of its framework.
+
 A shared file may point at a file of another stack. "absent" gives the words that replace each
 such pointer; a pointer that is neither shipped nor declared absent fails the build.
 
@@ -26,7 +30,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 POINTER = re.compile(r'(?<![\w./-])(?:references|assets)/[A-Za-z0-9_][A-Za-z0-9_./-]*\.[A-Za-z0-9]+')
 EPOCH = (1980, 1, 1, 0, 0, 0)
-KEYS = {'references', 'assets', 'sections', 'absent'}
+KEYS = {'references', 'assets', 'sections', 'absent', 'extends'}
 
 
 def sections_of(text, wanted):
@@ -45,10 +49,26 @@ def replace_absent(text, absent):
     return text
 
 
-def assemble(root, name, spec, version, out):
+def inherited(root, name, spec, packages):
+    """The spec with the lists of every package it extends, and the folders to lay down first."""
+    merged, layers = dict(spec), spec.get('extends', [])
+    for parent in layers:
+        if not (root / 'stacks' / parent).is_dir():
+            raise ValueError(f'{name}: extends stacks/{parent}, which is missing')
+        base = packages.get(parent, {})
+        if base.get('extends'):
+            raise ValueError(f'{name}: extends {parent}, which extends another package; one level only')
+        for key in ('references', 'assets', 'sections'):
+            merged[key] = list(dict.fromkeys(base.get(key, []) + merged.get(key, [])))
+        merged['absent'] = {**base.get('absent', {}), **merged.get('absent', {})}
+    return merged, [root / 'stacks' / parent for parent in layers]
+
+
+def assemble(root, name, spec, packages, version, out):
     unknown = set(spec) - KEYS
     if unknown:
         raise ValueError(f'{name}: unknown key {sorted(unknown)} in packages.json')
+    spec, layers = inherited(root, name, spec, packages)
     main, own = root / 'skills/atelier', root / 'stacks' / name
     if not (own / 'SKILL.md').is_file():
         raise ValueError(f'{name}: stacks/{name}/SKILL.md is missing')
@@ -67,6 +87,8 @@ def assemble(root, name, spec, version, out):
     # only the shared text is rewritten: a stack's own file has no excuse for a dead pointer
     for path in target.rglob('*.md'):
         path.write_text(replace_absent(path.read_text('utf-8'), spec.get('absent', {})), 'utf-8', newline='\n')
+    for layer in layers:
+        shutil.copytree(layer, target, dirs_exist_ok=True, ignore=shutil.ignore_patterns('SKILL.md'))
     shutil.copytree(own, target, dirs_exist_ok=True)
     (target / 'VERSION').write_text(version + '\n', 'utf-8', newline='\n')
 
@@ -117,7 +139,7 @@ def build(root, version, dist):
         with tempfile.TemporaryDirectory() as tmp:
             staged, unpacked = Path(tmp) / 'staged', Path(tmp) / 'unpacked'
             try:
-                assemble(root, name, spec, version, staged)
+                assemble(root, name, spec, packages, version, staged)
             except ValueError as error:
                 failures.append(str(error))
                 continue
@@ -159,7 +181,9 @@ def selftest():
                 (root / path).parent.mkdir(parents=True, exist_ok=True)
                 (root / path).write_text(body, 'utf-8', newline='\n')
             failures, _ = build(root, '1.0.0', root / 'dist')
-            ok = (not failures) if expect is None else any(expect in f for f in failures) and not (root / 'dist/s-one.zip').exists()
+            ok = (not failures) if expect is None else any(expect in f for f in failures) and not (root / 'dist' / f'{list(packages)[-1]}.zip').exists()
+            if expect is None:
+                ok = ok and all((root / 'dist' / f'{built}.zip').exists() for built in packages)
             if expect is None and ok:
                 with zipfile.ZipFile(root / 'dist/s-one.zip') as packed:
                     read = lambda item: packed.read(f's-one/{item}').decode()
@@ -174,6 +198,13 @@ def selftest():
         files['stacks/s-two/SKILL.md'] = good_skill
         packages['s-one']['references'] = ['gone.md']
 
+    def extending(parents):
+        def change(files, spec, packages):
+            files['stacks/s-two/SKILL.md'] = good_skill.replace('s-one', 's-two').replace('`references/own.md`', '`references/own.md`, `references/common.md`')
+            files['stacks/common/references/common.md'] = 'Common.\n'
+            packages['s-two'] = {'extends': parents}
+        return change
+
     results = [
         case('a complete package builds, rewritten and versioned', None, lambda *_: None),
         case('a pointer at an undeclared reference fails', 'points at references/java.md', lambda f, s, p: s.update(absent={})),
@@ -186,6 +217,8 @@ def selftest():
         case('a wrong frontmatter name fails', 'does not carry the name', put('stacks/s-one/SKILL.md', good_skill.replace('s-one', 's-1'))),
         case('a colon-space in the description fails', 'colon-space', put('stacks/s-one/SKILL.md', good_skill.replace('One stack.', 'One: stack.'))),
         case('a description over 1024 characters fails', 'over 1024', put('stacks/s-one/SKILL.md', good_skill.replace('One stack.', 'x' * 1025))),
+        case('a package that extends another builds from its lists and files', None, extending(['s-one', 'common'])),
+        case('an extended folder that is missing fails', 'extends stacks/gone', extending(['gone'])),
         case('a stack missing from the manifest fails', 'stacks/s-two is not in packages.json', unlisted),
     ]
     return 0 if all(results) else 1
