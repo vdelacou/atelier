@@ -1,0 +1,36 @@
+[
+  {
+    "query": "OrdersController talks to the database directly and any user can read any order. fix that",
+    "should_trigger": true,
+    "expected_skill": "atelier-spring"
+  },
+  {
+    "query": "add an endpoint to cancel an order, only when it is not shipped yet",
+    "should_trigger": true,
+    "expected_skill": "atelier-spring"
+  },
+  {
+    "query": "we need a nightly job that deletes carts older than 90 days",
+    "should_trigger": true,
+    "expected_skill": "atelier-spring"
+  },
+  {
+    "query": "how should i test the orders repository? we use mockito for everything today",
+    "should_trigger": true,
+    "expected_skill": "atelier-spring"
+  },
+  {
+    "query": "rename the status column of orders to state",
+    "should_trigger": true,
+    "expected_skill": "atelier-spring"
+  },
+  {
+    "query": "grill me on my plan to split this service in two before i start",
+    "should_trigger": true,
+    "expected_skill": "atelier-grill-me"
+  },
+  {
+    "query": "what is the capital of australia?",
+    "should_trigger": false
+  }
+]
