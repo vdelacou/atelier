@@ -8,8 +8,9 @@ whole, not any single skill.
 
 ### Added
 
-- Five standalone skills, each one zip that holds the whole standard for its stack: `atelier-vue`,
-  `atelier-react`, `atelier-spring`, `atelier-storybook-vue` and `atelier-storybook-react`.
+- Six standalone skills, each one zip that holds the whole standard for its stack: `atelier-next`,
+  `atelier-vue`, `atelier-react`, `atelier-spring`, `atelier-storybook-vue` and
+  `atelier-storybook-react`. The main skill keeps Next.js as well, from the same reference.
   `scripts/build-skill-zips.py` builds them from `stacks/` and the shared files, and a smoke test per
   stack installs from the zip and sees each planted violation rejected.
 - `check-stories.ts`, in the Storybook zips, opens every built story in a browser and fails on an
@@ -26,6 +27,8 @@ whole, not any single skill.
 
 ### Fixed
 
+- `ci-next.yml` budgets the bundle of an app at the repository root. It looked under `packages/*` only
+  and failed there. Re-copy it to `.github/workflows/ci.yml`.
 - atelier-review-me now says the shared `StepError` carries plain strings by design. One of the six
   evaluation reviews for 2.10.0 asked for a discriminated union there.
 

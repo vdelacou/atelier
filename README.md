@@ -101,12 +101,13 @@ The skill detects the variant from the tree and reads the matching reference. Sa
 | Next.js monorepo | Bun workspaces, Atomic Design with a logic-free design system, Tailwind v4 sealed inside `src/components/**`, i18n route groups, static export, a bundle budget | `packages/*` with Bun workspaces, or `next.config.ts` |
 | Java (Quarkus) | Records and a sealed `Result`, ports as small interfaces with hand-written fakes, Maven wrapper with exact pins, Spotless, JaCoCo tiers, PIT, Flyway expand-contract, ArchUnit layer rules, authenticated-by-default resources | `pom.xml` with `src/main/java/**` |
 
-### Vue, plain React, Spring Boot or Storybook
+### One zip per stack: Next.js, Vue, plain React, Spring Boot, Storybook
 
-These stacks have their own skill, each a single zip that holds the whole standard for that stack. Give a developer the zip of their stack and nothing else.
+Each of these stacks has its own skill, a single zip that holds the whole standard for that stack. Give a developer the zip of their stack and nothing else.
 
 | The developer works on | Zip |
 |:---|:---|
+| A Next.js site or application | `atelier-next.zip` |
 | A Vue application | `atelier-vue.zip` |
 | A React application without Next.js | `atelier-react.zip` |
 | A Spring Boot service | `atelier-spring.zip` |
@@ -119,7 +120,7 @@ Install one by unpacking it into the skills folder, then follow the bootstrap ch
 unzip atelier-vue.zip -d ~/.claude/skills/
 ```
 
-`python3 scripts/build-skill-zips.py` builds the five into `dist/`. The skills CLI does not install them, because their folders in `stacks/` lack the shared files. Someone who builds both pages and the component library takes two zips. Add the main suite only for work in Bun, Next.js or Quarkus repos too.
+`python3 scripts/build-skill-zips.py` builds the six into `dist/`. The skills CLI does not install them, because their folders in `stacks/` lack the shared files. Someone who builds both pages and the component library takes two zips. Add the main suite only for work in Bun or Quarkus repos too. The main skill also covers Next.js, with the same rules: someone who has it does not need `atelier-next.zip`.
 
 ## Five skills, five moments
 
@@ -210,7 +211,7 @@ python3 scripts/check-matrix-drift.py
 bash scripts/check-workflow-assets.sh
 ```
 
-The slow ones are `bash scripts/smoke-test.sh`, `smoke-test-next.sh`, `smoke-test-java.sh`, `smoke-test-{vue,react,spring}.sh` and `smoke-test-storybook.sh vue|react`; the Java and Spring ones need JDK 21+ and Maven.
+The slow ones are `bash scripts/smoke-test.sh`, `smoke-test-next.sh atelier|atelier-next`, `smoke-test-java.sh`, `smoke-test-{vue,react,spring}.sh` and `smoke-test-storybook.sh vue|react`; the Java and Spring ones need JDK 21+ and Maven.
 
 ## Lineage
 

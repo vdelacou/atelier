@@ -106,7 +106,7 @@ Beyond how code is written, what production-grade code must also carry. Each ref
 
 **Java (Quarkus) repo** (`references/java-quarkus.md`) if `pom.xml` with sources under `src/main/java/**` (Maven only: every Java gate is a Maven plugin or reads the pom, so a Gradle build is out of scope). The hard rules apply as translated by that reference's table (records and sealed types instead of the class ban, interfaces as ports, no Mockito, `./mvnw` only, JaCoCo and PIT for the gates); rules 21-22 do not apply.
 
-If the repo is brand-new, ask which variant the user wants before scaffolding. A Vue, plain React (Vite) or Spring Boot repo is none of these variants: `atelier-vue`, `atelier-react`, `atelier-spring` and the two Storybook skills each ship as their own zip, and that skill governs the repo alone.
+If the repo is brand-new, ask which variant the user wants before scaffolding. A Vue, plain React (Vite) or Spring Boot repo is none of these variants: `atelier-vue`, `atelier-react`, `atelier-spring` and the two Storybook skills each ship as their own zip, and that skill governs the repo alone. `atelier-next` is this skill's Next.js variant as a zip of its own, same rules: when both are installed, follow one.
 
 ### What applies where
 

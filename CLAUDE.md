@@ -25,11 +25,12 @@ tree. What binds work HERE is the authoring and process discipline below.
 - `skills/atelier/` is the main skill: `SKILL.md` (hard rules + workflow) plus `references/`
   (the doctrine, one file per concern) and `assets/` (copyable gate scripts + Java exemplars).
 - `skills/atelier-{greenfield,review-me,grill-me,distill}/` are the companion skills.
-- `stacks/<skill>/` holds the standalone stack skills (`atelier-vue`, `atelier-react`,
+- `stacks/<skill>/` holds the standalone stack skills (`atelier-next`, `atelier-vue`, `atelier-react`,
   `atelier-spring`, `atelier-storybook-vue`, `atelier-storybook-react`), incomplete on their own:
   `stacks/packages.json` names the shared files each needs and `scripts/build-skill-zips.py` builds
-  `dist/<skill>.zip`, the only thing a developer installs. `scripts/smoke-test-{vue,react,spring}.sh` and
-  `smoke-test-storybook.sh vue|react` install from it. `stacks/storybook/` is no skill: the files both
+  `dist/<skill>.zip`, the only thing a developer installs. `scripts/smoke-test-{vue,react,spring}.sh`,
+  `smoke-test-next.sh atelier-next` and `smoke-test-storybook.sh vue|react` install from it. `atelier-next`
+  carries `nextjs-monorepo.md`, the one source of the Next.js rules, which `atelier` keeps too. `stacks/storybook/` is no skill: the files both
   Storybook skills share, which `extends` in the manifest lays down with those of their framework.
 - `scripts/` holds the harnesses: three `smoke-test*.sh` (Bun/Next/Java, CI jobs, each proving the
   gates pass AND block their target violation), and four evals that run locally, never in CI (only
@@ -64,7 +65,7 @@ tree. What binds work HERE is the authoring and process discipline below.
 - `bash scripts/trigger-eval/run.sh <set> <skill-dir> [fixture] [runs]` after any SKILL.md
   description edit (a description is a triggering contract). `TRIGGER_EVAL_SUITE` registers
   the other skills, `TRIGGER_EVAL_ALONE=1` measures one skill as a zip user has it; the stack sets run on
-  `probe-root-{vue,react,spring}`, and `atelier-outside.json` there should stay quiet (5 of 24 loaded on 2026-12-24).
+  `probe-root-{next,vue,react,spring}`, and `atelier-outside.json` on the last three should stay quiet (5 of 24 loaded on 2026-12-24).
 - `python3 scripts/review-eval/grade.py --selftest` (fast; the CI review-grader gate). The full
   eval: `bash scripts/review-eval/run.sh`, then `python3 scripts/review-eval/grade.py <runs-dir>`;
   the Java variant is `REVIEW_VARIANT=java bash scripts/review-eval/run.sh`, graded with
