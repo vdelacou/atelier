@@ -6,13 +6,15 @@
 #
 #   set      : a JSON file in scripts/trigger-eval/sets/ (or a path)
 #   skill-dir: e.g. skills/atelier
-#   fixture  : probe-root | probe-root-java | probe-root-empty | probe-root-journal (default probe-root)
+#   fixture  : probe-root | probe-root-java | probe-root-vue | probe-root-react | probe-root-spring | probe-root-empty | probe-root-journal (default probe-root)
 #   runs     : runs per query (default 3; use 5 for a tighter read)
 #
 # Results land in skills/atelier-workspace/trigger-eval-<date>/ (gitignored).
 # The probe uses `claude -p` with the session's configured model unless
 # TRIGGER_EVAL_MODEL is set. Each probe runs in an isolated temp copy of the
 # fixture; see run_eval.py's header for why that matters.
+#
+# TRIGGER_EVAL_SUITE registers extra skills, TRIGGER_EVAL_ALONE=1 drops the cases of other skills.
 #
 # Examples:
 #   bash scripts/trigger-eval/run.sh atelier-bun.json skills/atelier
@@ -45,6 +47,21 @@ BASE="$(basename "$SET" .json)-$(basename "$SKILL")${TRIGGER_EVAL_MODEL:+-$TRIGG
 SUITE_ARG=""
 if [ -n "${TRIGGER_EVAL_SUITE:-}" ]; then
   SUITE_ARG=$(echo "$TRIGGER_EVAL_SUITE" | tr ',' '\n' | sed "s|^|$REPO_ROOT/|" | paste -sd, -)
+fi
+
+# Alone mode: TRIGGER_EVAL_ALONE=1 keeps the cases that expect this skill or none, so one set
+# serves both the whole suite and the developer who installed a single zip.
+if [ -n "${TRIGGER_EVAL_ALONE:-}" ]; then
+  ALONE="$(mktemp "${TMPDIR:-/tmp}/trigger-alone.XXXXXX")"
+  trap 'rm -f "$ALONE"' EXIT
+  python3 - "$SET" "$(basename "$SKILL")" > "$ALONE" <<'PY'
+import json, sys
+cases = [c for c in json.load(open(sys.argv[1])) if c.get("expected_skill") in (None, sys.argv[2])]
+assert any(c["should_trigger"] for c in cases), "no case expects this skill"
+print(json.dumps(cases))
+PY
+  SET="$ALONE"
+  BASE="$BASE-alone"
 fi
 
 # One answered turn first, or no session of this pass runs (scripts/eval-preflight.sh).

@@ -1,0 +1,18 @@
+[
+  {
+    "query": "any user can read the orders of anybody else. fix that",
+    "should_trigger": false
+  },
+  {
+    "query": "add a way to cancel an order, only when it is not shipped yet",
+    "should_trigger": false
+  },
+  {
+    "query": "how should i test the orders code? there are no tests today",
+    "should_trigger": false
+  },
+  {
+    "query": "the action button and the orders code need a clean up",
+    "should_trigger": false
+  }
+]

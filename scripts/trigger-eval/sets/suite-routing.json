@@ -66,7 +66,8 @@
   },
   {
     "query": "add a dark mode toggle to our vite + react app, state is in zustand, repo uses pnpm workspaces",
-    "should_trigger": false
+    "should_trigger": true,
+    "expected_skill": "atelier-react"
   },
   {
     "query": "review my resume bullets for a staff engineer role, be brutal",
