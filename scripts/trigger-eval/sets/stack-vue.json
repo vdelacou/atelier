@@ -1,0 +1,46 @@
+[
+  {
+    "query": "src/page/orders.vue calls fetch right in the page and shows nothing when the api is down. can you clean that up?",
+    "should_trigger": true,
+    "expected_skill": "atelier-vue"
+  },
+  {
+    "query": "add a search box to the orders page that filters by reference, and keep the text when i come back to the page",
+    "should_trigger": true,
+    "expected_skill": "atelier-vue"
+  },
+  {
+    "query": "i need a composable that polls the orders every 30 seconds and stops when the tab is hidden, with tests",
+    "should_trigger": true,
+    "expected_skill": "atelier-vue"
+  },
+  {
+    "query": "why does bun test fail with an unhandled promise after the orders page unmounts? fix it",
+    "should_trigger": true,
+    "expected_skill": "atelier-vue"
+  },
+  {
+    "query": "add stories for the action button, disabled and very long label included",
+    "should_trigger": true,
+    "expected_skill": "atelier-storybook-vue"
+  },
+  {
+    "query": "storybook says the quiet button does not have enough contrast, fix it",
+    "should_trigger": true,
+    "expected_skill": "atelier-storybook-vue"
+  },
+  {
+    "query": "we need a new badge component in the design system, 3 tones, with its story",
+    "should_trigger": true,
+    "expected_skill": "atelier-storybook-vue"
+  },
+  {
+    "query": "review me before i commit, i changed the orders page and one component",
+    "should_trigger": true,
+    "expected_skill": "atelier-review-me"
+  },
+  {
+    "query": "what is the capital of australia?",
+    "should_trigger": false
+  }
+]
