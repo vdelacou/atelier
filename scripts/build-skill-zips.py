@@ -28,7 +28,11 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-POINTER = re.compile(r'(?<![\w./-])(?:references|assets)/[A-Za-z0-9_][A-Za-z0-9_./-]*\.[A-Za-z0-9]+')
+# the four assets with no extension are named: a bare `assets/<word>` is too often prose
+POINTER = re.compile(
+    r'(?<![\w./-])(?:(?:references|assets)/[A-Za-z0-9_][A-Za-z0-9_./-]*\.[A-Za-z0-9]+'
+    r'|assets/(?:pre-commit-java|pre-commit|commit-msg|gitattributes)(?![\w.-]*\w))'
+)
 EPOCH = (1980, 1, 1, 0, 0, 0)
 KEYS = {'references', 'assets', 'sections', 'absent', 'extends'}
 
@@ -209,6 +213,7 @@ def selftest():
         case('a complete package builds, rewritten and versioned', None, lambda *_: None),
         case('a pointer at an undeclared reference fails', 'points at references/java.md', lambda f, s, p: s.update(absent={})),
         case('a pointer at an unshipped asset fails', 'points at assets/gate.sh', lambda f, s, p: s.update(assets=[])),
+        case('a pointer at an unshipped asset with no extension fails', 'points at assets/commit-msg', put('stacks/s-one/references/own.md', 'Copy `assets/commit-msg`.\n')),
         case('a dead pointer in the stack\'s own file fails, declared absent or not', 'points at references/java.md', put('stacks/s-one/references/own.md', 'See `references/java.md`.\n')),
         case('a shared reference that moved fails', 'gone.md is missing', lambda f, s, p: s.update(references=['gone.md'])),
         case('a renamed SKILL.md section fails', 'has no section', lambda f, s, p: s.update(sections=['Rulez'])),
