@@ -281,9 +281,9 @@ plant $A/a11y3.tsx jsx-a11y/control-has-associated-label '' 'export const a = <b
 bun x eslint --format json > "$FX.json" 2>"$LOG" || true
 python3 - "$FX.json" "$FX.expected" "$FX" <<'PY' >"$LOG" || FAILURES=$((FAILURES + 1))
 import json, os, sys
-found = {os.path.relpath(f['filePath'], os.path.realpath(sys.argv[3])).replace(os.sep, '/'): f['messages'] for f in json.load(open(sys.argv[1]))}
+found = {os.path.relpath(f['filePath'], os.path.realpath(sys.argv[3])).replace(os.sep, '/'): f['messages'] for f in json.load(open(sys.argv[1], encoding='utf-8'))}
 bad = 0
-for line in open(sys.argv[2]):
+for line in open(sys.argv[2], encoding='utf-8'):
     path, rule, words = line.rstrip('\n').split('\t')
     hits = [m for m in found.get(path, []) if m['ruleId'] == rule and words in m['message']]
     bad += not hits

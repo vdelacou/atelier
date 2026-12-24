@@ -1180,7 +1180,9 @@ echo "== mutate:changed (the base ref must resolve, and untracked files are in s
 # The failed diff used to be swallowed by the pipeline's `|| true`, printing
 # "no files in mutation scope changed" and exiting 0: a green run that measured
 # nothing. A consumer repo on a shallow checkout hits exactly this.
-expect_err "mutate:changed fails loudly when the base ref does not resolve" bun run mutate:changed
+# Without the CI job's own event: on a push the script takes another path, proven further down.
+expect_err "mutate:changed fails loudly when the base ref does not resolve" \
+  env -u BASE -u GITHUB_BASE_REF -u GITHUB_EVENT_NAME -u GITHUB_EVENT_BEFORE bun run mutate:changed
 
 # Commit the in-scope tree so the only file left under src/domain is brand new
 # and never git-added. Such a file is in NO diff, so before the fix the gate
