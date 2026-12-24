@@ -21,13 +21,13 @@
 # The negative half is the point: it locks in the rules 21-22 enforcement so a
 # future ESLint / Next / typescript-eslint major cannot silently disable it.
 #
-# Run locally: bash scripts/smoke-test-next.sh
+# Run locally: bash scripts/smoke-test-next.sh [atelier|atelier-next]
+#   atelier-next installs from the zip that build-skill-zips.py writes, atelier (the default) from skills/atelier.
 # Requires: bun, network access for `bun install`.
 
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DOC="$REPO_ROOT/skills/atelier/references/nextjs-monorepo.md"
 FX="$(mktemp -d "${TMPDIR:-/tmp}/atelier-next-smoke.XXXXXX")"
 LOG="$FX/.step.log"
 FAILURES=0
@@ -36,8 +36,20 @@ FAILURES=0
 # (disabled below) or any late writer made rm report "Directory not empty", and
 # with no explicit exit the trap's status became the script's.
 WS=""
-cleanup() { rm -rf "$FX" "$WS" 2>/dev/null || true; }
+ZIP="$FX.zip.d"
+cleanup() { rm -rf "$FX" "$WS" "$ZIP" "$FX.json" "$FX.plants" 2>/dev/null || true; }
 trap cleanup EXIT
+
+# The source: the main skill, or the standalone skill unpacked from the zip a developer receives.
+SKILL="$REPO_ROOT/skills/atelier"
+case "${1:-atelier}" in
+  atelier) ;;
+  atelier-next)
+    python3 "$REPO_ROOT/scripts/build-skill-zips.py" --out "$ZIP" && (cd "$ZIP" && python3 -m zipfile -e atelier-next.zip .)
+    SKILL="$ZIP/atelier-next" ;;
+  *) echo "usage: smoke-test-next.sh [atelier|atelier-next]" >&2; exit 2 ;;
+esac
+DOC="$SKILL/references/nextjs-monorepo.md"
 
 pass() { echo "  ok:   $1"; }
 fail() { echo "  FAIL: $1"; FAILURES=$((FAILURES + 1)); }
@@ -121,9 +133,9 @@ printf 'node_modules/\n.next/\nout/\n.eslintcache\nnext-env.d.ts\n' > .gitignore
 # Gate 2 (rules 5 and 19) is copied from the skill's assets, as the bootstrap checklist
 # says; the doc's root package.json runs it first in the simple-git-hooks pre-commit.
 mkdir -p scripts
-cp "$REPO_ROOT/skills/atelier/assets/check-package-json.sh" \
-   "$REPO_ROOT/skills/atelier/assets/check-disciplines.sh" "$REPO_ROOT/skills/atelier/assets/check-pii-channels.sh" \
-   "$REPO_ROOT/skills/atelier/assets/check-io-deadlines.sh" "$REPO_ROOT/skills/atelier/assets/check-data-lifecycle.sh" scripts/
+cp "$SKILL/assets/check-package-json.sh" \
+   "$SKILL/assets/check-disciplines.sh" "$SKILL/assets/check-pii-channels.sh" \
+   "$SKILL/assets/check-io-deadlines.sh" "$SKILL/assets/check-data-lifecycle.sh" scripts/
 extract_fence "$DOC" '## Root `package.json`' | grep -q 'check-package-json.sh && bash scripts/check-disciplines.sh && bun run' \
   && pass "the root package.json fence runs the package.json and discipline gates first in pre-commit" \
   || fail "the root package.json fence does not run the package.json and discipline gates first in pre-commit (doc drift)"
@@ -134,7 +146,7 @@ echo "== reply gate (the Interaction section, a Claude Code Stop hook) =="
 # Copied as the bootstrap does (nextjs-monorepo.md, the CI copy block); the proof runs the copied settings' own Stop
 # command, so settings that pointed anywhere but the copied script fail here too. Red
 # means exit 2 AND the rule's tag: python3 also exits 2 when it cannot open the script.
-mkdir -p .claude && cp "$REPO_ROOT/skills/atelier/assets/check-reply.py" scripts/check-reply.py && cp "$REPO_ROOT/skills/atelier/assets/claude-settings.json" .claude/settings.json
+mkdir -p .claude && cp "$SKILL/assets/check-reply.py" scripts/check-reply.py && cp "$SKILL/assets/claude-settings.json" .claude/settings.json
 STOP_CMD=$(python3 -c 'import json; print(json.load(open(".claude/settings.json"))["hooks"]["Stop"][0]["hooks"][0]["command"])')
 stop_event() { python3 -c 'import json, sys; print(json.dumps({"hook_event_name": "Stop", "stop_hook_active": sys.argv[2] == "1", "last_assistant_message": sys.argv[1]}))' "$1" "$2"; }
 gate_rc=0; stop_event '- **Deadline.** The adapter owns it now.' 0 | CLAUDE_PROJECT_DIR="$PWD" bash -c "$STOP_CMD" >"$LOG" 2>&1 || gate_rc=$?
@@ -153,9 +165,9 @@ rm scripts/check-reply.py .claude/settings.json && rmdir .claude
 
 echo "== branch and host watchdog (rule 38: no landed or day-old branch, main the default and protected, rebase-only) =="
 # Copied as the bootstrap does (nextjs-monorepo.md, the CI copy block); each selftest plants each case and greps its tag.
-cp "$REPO_ROOT/skills/atelier/assets/check-branches.sh" "$REPO_ROOT/skills/atelier/assets/check-commit-range.sh" \
-  "$REPO_ROOT/skills/atelier/assets/check-host.py" "$REPO_ROOT/skills/atelier/assets/host-ruleset.json" scripts/ \
-  && mkdir -p .github/workflows && cp "$REPO_ROOT/skills/atelier/assets/branches.yml" .github/workflows/branches.yml
+cp "$SKILL/assets/check-branches.sh" "$SKILL/assets/check-commit-range.sh" \
+  "$SKILL/assets/check-host.py" "$SKILL/assets/host-ruleset.json" scripts/ \
+  && mkdir -p .github/workflows && cp "$SKILL/assets/branches.yml" .github/workflows/branches.yml
 expect_ok "check-branches.sh selftest (landed by rebase and by squash, day-old, release/ kept, a fresh branch passes)" \
   bash scripts/check-branches.sh --selftest
 expect_ok "branches.yml runs the copied watchdog" grep -q "bash scripts/check-branches.sh" .github/workflows/branches.yml
@@ -164,7 +176,7 @@ expect_ok "check-host.py selftest (the default branch, each rule, each merge set
 expect_ok "branches.yml runs the copied host check on the copied ruleset" \
   grep -q "python3 scripts/check-host.py" .github/workflows/branches.yml
 # The CI land job's script (2026-10-23): its selftest stubs gh and plants each refusal.
-cp "$REPO_ROOT/skills/atelier/assets/land-on-green.sh" scripts/
+cp "$SKILL/assets/land-on-green.sh" scripts/
 expect_ok "land-on-green.sh selftest (a green head lands; no open pull request or a draft skips; a failed, cancelled or running check and a head behind main refuse)" \
   bash scripts/land-on-green.sh --selftest
 expect_ok "branches.yml hands the host check the copied ruleset" grep -q "RULESET: scripts/host-ruleset.json" .github/workflows/branches.yml
@@ -203,7 +215,7 @@ elif grep -q 'rule 29' "$LOG"; then pass "discipline wrapper blocks a src/lib ga
 else cat "$LOG"; fail "discipline wrapper failed on the src/lib gateway, but not on rule 29"; fi
 git reset -q && rm src/lib/plans-gateway.ts
 # Rule 28, opt-in where owners exist (nextjs-monorepo.md): the guard reads an App Router handler.
-cp "$REPO_ROOT/skills/atelier/assets/check-isolation-tests.sh" scripts/
+cp "$SKILL/assets/check-isolation-tests.sh" scripts/
 printf 'export const GET = (): Response => new Response(null);\n' > app/api/u/route.ts && git add app/api/u/route.ts
 if bash scripts/check-isolation-tests.sh >"$LOG" 2>&1; then cat "$LOG"; fail "isolation guard passed an app/ route handler with no 404 test (rule 28)"
 elif grep -q 'rule 28' "$LOG"; then pass "isolation guard blocks an app/ route handler with no 404 test (rule 28)"
@@ -218,10 +230,10 @@ rm -r app/api
 # scripts/check-workflow-assets.sh proves in the skill repo that every script it calls
 # ships and that the bootstrap copies it.
 mkdir -p .github/workflows
-cp "$REPO_ROOT/skills/atelier/assets/gitattributes" .gitattributes
+cp "$SKILL/assets/gitattributes" .gitattributes
 expect_ok "the shipped .gitattributes keeps a checkout LF under core.autocrlf=true (CRLF without it)" \
   bash "$REPO_ROOT/scripts/smoke-eol-checkout.sh" .gitattributes
-cp "$REPO_ROOT/skills/atelier/assets/ci-next.yml" .github/workflows/ci.yml
+cp "$SKILL/assets/ci-next.yml" .github/workflows/ci.yml
 expect_ok "ci-next.yml re-checks the commit messages with commitlint over the range" bash -c 'grep -q "check-commit-messages.sh" .github/workflows/ci.yml && grep -q "commitlint --edit" .github/workflows/ci.yml'
 expect_ok "ci-next.yml runs the commit-size range gate and gate 2" bash -c 'grep -q "check-commit-range.sh" .github/workflows/ci.yml && grep -q "check-package-json.sh" .github/workflows/ci.yml'
 expect_ok "ci-next.yml installs on a frozen lockfile and runs test, lint, typecheck, build for every workspace" bash -c 'grep -q "bun install --frozen-lockfile" .github/workflows/ci.yml && grep -q "filter .\*. test" .github/workflows/ci.yml && grep -q "filter .\*. build" .github/workflows/ci.yml'
@@ -236,7 +248,7 @@ commit_step_on_push() { # $1 workflow, $2 commits ("ok" or "bad" per commit), $3
   d=$(mktemp -d "${TMPDIR:-/tmp}/atelier-commit-step.XXXXXX")
   step=$(awk '/- name: commit messages/{f=1; next} f && /- name:/{exit} f && !/run: \|/' "$1" | sed 's/^          //')
   mkdir -p "$d/bin" "$d/repo/scripts"
-  cp "$REPO_ROOT/skills/atelier/assets/check-commit-messages.sh" "$d/repo/scripts/"
+  cp "$SKILL/assets/check-commit-messages.sh" "$d/repo/scripts/"
   cat > "$d/bin/bunx" <<STUB
 #!/usr/bin/env bash
 while [ \$# -gt 0 ]; do [ "\$1" = --edit ] && msg="\$2"; shift; done
@@ -266,18 +278,19 @@ expect_err "ci-next.yml fails a pushed commit with no Conventional type" commit_
 # a build that wrote no out/ went unbudgeted (O1 of the 2026-12-13 report). Run the step's own
 # text with a stub check-bundle-size.sh: red with nothing built, green on the client chunks, which a
 # server build writes too (2026-12-22: the step read packages/*/out, so a server package failed).
-bundle_step_with() { # $1 workflow, $2 = the folder the build wrote under packages/app, if any
+bundle_step_with() { # $1 workflow, $2 = the folder the build wrote, if any
   local d step rc=0
   d=$(mktemp -d "${TMPDIR:-/tmp}/atelier-bundle-step.XXXXXX")
   step=$(awk '/- name: bundle budget per package/{f=1; next} f && /- name:/{exit} f && !/run: \|/' "$1" | sed 's/^          //')
   mkdir -p "$d/scripts" "$d/packages/app"
   printf '#!/usr/bin/env bash\nexit 0\n' > "$d/scripts/check-bundle-size.sh"
-  [ -n "$2" ] && mkdir -p "$d/packages/app/$2"
+  [ -n "$2" ] && mkdir -p "$d/$2"
   (cd "$d" && bash -e -c "$step" </dev/null) || rc=$?
   rm -rf "$d"; return "$rc"
 }
 expect_err "ci-next.yml fails the bundle budget when nothing was checked" bundle_step_with .github/workflows/ci.yml ""
-expect_ok "ci-next.yml passes the bundle budget on a package with client chunks" bundle_step_with .github/workflows/ci.yml .next/static/chunks
+expect_ok "ci-next.yml passes the bundle budget on a package with client chunks" bundle_step_with .github/workflows/ci.yml packages/app/.next/static/chunks
+expect_ok "ci-next.yml passes the bundle budget on an app at the repository root" bundle_step_with .github/workflows/ci.yml .next/static/chunks
 
 cat > app/globals.css <<'EOF'
 @import 'tailwindcss';
@@ -451,25 +464,44 @@ expect_ok "random order exposes the chain under at least one of eight seeds (rul
 rm src/lib/order-dependent.test.ts
 expect_ok "eslint (design system + shell clean)" bun run lint
 
+# Rules 1, 7 and 18 as lint in this variant's config (2026-09-08).
+# One ESLint run judges every planted file (judge_plants, below), 2026-12-24: a run per plant was most
+# of this test's time. A plant is red for its own reason: ITS file must carry a finding whose rule or
+# message holds the tag, so neither a formatting slip nor a neighbour passes as proof.
+PLANTS="$FX.plants"; : > "$PLANTS"
+ban_red() { # $1 description, $2 path, $3 the words a finding must carry, $4 how many findings (default 1); stdin the file body
+  cat > "$2"
+  printf '%s\t%s\t%s\t%s\n' "$2" "${4:-1}" "$3" "$1" >> "$PLANTS"
+}
+ban_green() { # $1 description, $2 path: this file must carry no finding at all; stdin the file body
+  cat > "$2"
+  printf '%s\t0\t\t%s\n' "$2" "$1" >> "$PLANTS"
+}
+judge_plants() {
+  bunx eslint --max-warnings=0 --format json > "$FX.json" 2>"$LOG" && fail "eslint passed a tree full of violations"
+  python3 - "$FX.json" "$PLANTS" "$FX" <<'PYEOF3' >"$LOG.plants" 2>&1 || FAILURES=$((FAILURES + 1))
+import json, os, sys
+root = os.path.realpath(sys.argv[3])
+found = {os.path.relpath(os.path.realpath(f['filePath']), root).replace(os.sep, '/'): f['messages'] for f in json.load(open(sys.argv[1], encoding='utf-8'))}
+bad = 0
+for line in open(sys.argv[2], encoding='utf-8'):
+    path, least, words, label = line.rstrip('\n').split('\t')
+    seen = [f"{m['ruleId']} {m['message']}" for m in found.get(path, [])]
+    hits = [text for text in seen if words in text]
+    ok = path in found and (len(hits) >= int(least) if int(least) else not seen)
+    bad += not ok
+    print(f"  {'ok:  ' if ok else 'FAIL:'} {label}" + ('' if ok else f" (wanted {least} x '{words}' in {path}, got {[text[:110] for text in seen]})"))
+sys.exit(1 if bad else 0)
+PYEOF3
+  cat "$LOG.plants"
+  while IFS=$'\t' read -r path _; do rm -f "$path"; done < "$PLANTS"
+  rm -f "$FX.json" "$LOG.plants" "$PLANTS"
+}
 # Rule 35 in this variant's config: ten guards are complexity 11 (red), nine
 # are complexity 10 (green), pinning the boundary.
-gen_guards() { { echo 'export const score = (v: Record<string, number>): number => {'; local i=1; while [ "$i" -le "$1" ]; do echo "  if (v.k$i > $i) return $i;"; i=$((i + 1)); done; echo '  return 0;'; echo '};'; } > "$2"; }
-gen_guards 10 src/lib/branchy.ts
-expect_err "complexity gate rejects a function of cyclomatic complexity 11 (rule 35)" bun run lint
-gen_guards 9 src/lib/branchy.ts
-expect_ok "complexity gate accepts complexity 10, the cap itself" bun run lint
-rm src/lib/branchy.ts
-
-# Rules 1, 7 and 18 as lint in this variant's config (2026-09-08).
-# A ban fixture is red for its own reason: the lint must fail AND the message must carry
-# the rule number, otherwise a formatting slip in the fixture would pass as proof.
-ban_red() { # $1 description, $2 path, $3 the rule tag the message must carry; stdin the file body
-  cat > "$2"
-  if bun run lint >"$LOG" 2>&1; then cat "$LOG"; fail "$1 (expected non-zero exit)"
-  elif grep -q "$3" "$LOG"; then pass "$1"
-  else cat "$LOG"; fail "$1 (lint failed, but not on $3)"; fi
-  rm "$2"
-}
+guards() { echo 'export const score = (v: Record<string, number>): number => {'; local i=1; while [ "$i" -le "$1" ]; do echo "  if (v.k$i > $i) return $i;"; i=$((i + 1)); done; echo '  return 0;'; echo '};'; }
+ban_red "complexity gate rejects a function of cyclomatic complexity 11 (rule 35)" src/lib/branchy.ts "complexity " < <(guards 10)
+ban_green "complexity gate accepts complexity 10, the cap itself" src/lib/at-the-cap.ts < <(guards 9)
 ban_red "style ban rejects a class (rule 1)" src/lib/classy.ts "hard rule 1;" <<'EOF'
 export class Classy {
   greet(): string {
@@ -584,10 +616,80 @@ import { readFileSync } from 'node:fs';
 
 export const read = (p: string): string => readFileSync(p, 'utf8');
 EOF
+ban_green "src/lib may still import node:fs: the rule-20 ban is scoped to the server layers" src/lib/read-data.ts <<'EOF'
+import { readFileSync } from 'node:fs';
+
+export const readData = (p: string): string => readFileSync(p, 'utf8');
+EOF
+echo "== negative path: rule 21, the design-system block rejects app knowledge in a component =="
+ban_red "rule 21 caught (a hook, a next import, use client, an app-code import)" src/components/atoms/bad-widget.tsx "hard rule 21" 4 <<'EOF'
+'use client';
+import { useState } from 'react';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { formatPercent } from '../../lib/format-percent.ts';
+
+export const BadWidget = (): ReactNode => {
+  const [open, setOpen] = useState(false);
+  const delta = formatPercent(0.1);
+  return <Link href="/" onClick={() => setOpen(!open)}>{delta.text} {open ? 'x' : 'o'}</Link>;
+};
+EOF
+# The member form and React 19's use() are hooks too; the bare-name selector missed
+# both until 2026-09-27.
+ban_red "rule 21 catches React.useState and use()" src/components/atoms/member-hooks.tsx "No hooks inside the design system" 2 <<'EOF'
+import * as React from 'react';
+import { use } from 'react';
+import type { ReactNode } from 'react';
+
+export const MemberHooks = ({ label }: { label: Promise<string> }): ReactNode => {
+  const [open] = React.useState(false);
+  const text = use(label);
+  return <span>{open ? text : ''}</span>;
+};
+EOF
+# Fetching, the environment and translation (2026-12-22): rule 21 named all three and linted none.
+ban_red "rule 21 rejects a fetch in a component" src/components/atoms/fetching.tsx "No fetching inside" <<'EOF'
+export const refresh = (): Promise<Response> => fetch('/api/plans');
+EOF
+ban_red "rule 21 rejects window.fetch in a component" src/components/atoms/window-fetching.tsx "No fetching inside" <<'EOF'
+export const refresh = (): Promise<Response> => window.fetch('/api/plans');
+EOF
+ban_red "rule 21 rejects process.env in a component" src/components/atoms/env-reader.tsx "No environment reads" <<'EOF'
+export const mode = (): string | undefined => process.env.NODE_ENV;
+EOF
+ban_red "rule 21 rejects an i18n library in a component, atoms zone included" src/components/atoms/translated.tsx "No translation lookup" <<'EOF'
+import { createTranslator } from 'next-intl';
+
+export const translate = createTranslator;
+EOF
+
+echo "== negative path: rule 22, a class/style attribute outside the design system is rejected =="
+ban_red "rule 22 caught (className and style outside src/components/**)" app/_bad.tsx "hard rule 22" 2 <<'EOF'
+import type { ReactNode } from 'react';
+const Bad = (): ReactNode => <div className="flex bg-red-500 p-8" style={{ color: 'red' }}>x</div>;
+export default Bad;
+EOF
+
+echo "== negative path: rule 17.6, the design-system a11y rules reject an inaccessible component =="
+# The flagship: a clickable div (no role, no keyboard path) plus an image with no alt.
+# next/core-web-vitals' jsx-a11y subset does not error on the clickable div; the explicit
+# design-system rules do. Proves a11y is machine-enforced, not just doctrine.
+ban_red "rule 17.6 caught (a clickable div, a missing alt)" src/components/atoms/inaccessible.tsx "jsx-a11y/" 2 <<'EOF'
+import type { ReactNode } from 'react';
+
+export type InaccessibleProps = { readonly onActivate: () => void; readonly src: string };
+
+export const Inaccessible = ({ onActivate, src }: InaccessibleProps): ReactNode => (
+  <div className="cursor-pointer" onClick={onActivate}>
+    <img src={src} />
+  </div>
+);
+EOF
+judge_plants
 rmdir src/domain
-printf "import { readFileSync } from 'node:fs';\n\nexport const readData = (p: string): string => readFileSync(p, 'utf8');\n" > src/lib/read-data.ts
-expect_ok "src/lib may still import node:fs: the rule-20 ban is scoped to the server layers" bun run lint
-rm src/lib/read-data.ts
+
+echo "== manifest, types and build =="
 # Rules 5 and 19 in this variant (2026-09-08): before, no Next repo ran the package.json
 # gate at all. The fixture's own manifest is green; a "latest" dependency and a script
 # calling node are red; the manifest is restored after each.
@@ -612,91 +714,9 @@ expect_ok "next build (static export)" env NODE_ENV=production bun run build
 
 echo "== rule 17.7: the bundle-weight budget passes under budget and fails over, on the real export =="
 expect_ok "bundle budget passes under a generous ceiling" \
-  env BUDGET_KB=2000 bash "$REPO_ROOT/skills/atelier/assets/check-bundle-size.sh" out
+  env BUDGET_KB=2000 bash "$SKILL/assets/check-bundle-size.sh" out
 expect_err "bundle budget fails when over the ceiling" \
-  env BUDGET_KB=0 bash "$REPO_ROOT/skills/atelier/assets/check-bundle-size.sh" out
-
-echo "== negative path: rule 21, the design-system block rejects app knowledge in a component =="
-cat > src/components/atoms/bad-widget.tsx <<'EOF'
-'use client';
-import { useState } from 'react';
-import Link from 'next/link';
-import type { ReactNode } from 'react';
-import { formatPercent } from '../../lib/format-percent.ts';
-
-export const BadWidget = (): ReactNode => {
-  const [open, setOpen] = useState(false);
-  const delta = formatPercent(0.1);
-  return <Link href="/" onClick={() => setOpen(!open)}>{delta.text} {open ? 'x' : 'o'}</Link>;
-};
-EOF
-rule21_hits=$(bunx eslint src/components/atoms/bad-widget.tsx 2>&1 | grep -c 'hard rule 21' || true)
-[ "${rule21_hits:-0}" -ge 4 ] && pass "rule 21 caught (${rule21_hits} findings: hook, next import, use client, app-code import)" \
-  || { echo "expected >=4 'hard rule 21' findings, got ${rule21_hits:-0}"; fail "rule 21 enforcement"; }
-rm src/components/atoms/bad-widget.tsx
-# The member form and React 19's use() are hooks too; the bare-name selector missed
-# both until 2026-09-27.
-cat > src/components/atoms/member-hooks.tsx <<'EOF'
-import * as React from 'react';
-import { use } from 'react';
-import type { ReactNode } from 'react';
-
-export const MemberHooks = ({ label }: { label: Promise<string> }): ReactNode => {
-  const [open] = React.useState(false);
-  const text = use(label);
-  return <span>{open ? text : ''}</span>;
-};
-EOF
-hook_hits=$(bunx eslint src/components/atoms/member-hooks.tsx 2>&1 | grep -c 'No hooks inside the design system' || true)
-[ "${hook_hits:-0}" -ge 2 ] && pass "rule 21 catches React.useState and use() (${hook_hits} findings)" \
-  || { echo "expected >=2 hook findings, got ${hook_hits:-0}"; fail "rule 21 member-form and use() hooks"; }
-rm src/components/atoms/member-hooks.tsx
-# Fetching, the environment and translation (2026-12-22): rule 21 named all three and linted none.
-ban_red "rule 21 rejects a fetch in a component" src/components/atoms/fetching.tsx "No fetching inside" <<'EOF'
-export const refresh = (): Promise<Response> => fetch('/api/plans');
-EOF
-ban_red "rule 21 rejects window.fetch in a component" src/components/atoms/window-fetching.tsx "No fetching inside" <<'EOF'
-export const refresh = (): Promise<Response> => window.fetch('/api/plans');
-EOF
-ban_red "rule 21 rejects process.env in a component" src/components/atoms/env-reader.tsx "No environment reads" <<'EOF'
-export const mode = (): string | undefined => process.env.NODE_ENV;
-EOF
-ban_red "rule 21 rejects an i18n library in a component, atoms zone included" src/components/atoms/translated.tsx "No translation lookup" <<'EOF'
-import { createTranslator } from 'next-intl';
-
-export const translate = createTranslator;
-EOF
-
-echo "== negative path: rule 22, a class/style attribute outside the design system is rejected =="
-cat > app/_bad.tsx <<'EOF'
-import type { ReactNode } from 'react';
-const Bad = (): ReactNode => <div className="flex bg-red-500 p-8" style={{ color: 'red' }}>x</div>;
-export default Bad;
-EOF
-rule22_hits=$(bunx eslint app/_bad.tsx 2>&1 | grep -c 'hard rule 22' || true)
-[ "${rule22_hits:-0}" -ge 2 ] && pass "rule 22 caught (${rule22_hits} findings: className, style outside src/components/**)" \
-  || { echo "expected >=2 'hard rule 22' findings, got ${rule22_hits:-0}"; fail "rule 22 enforcement"; }
-rm app/_bad.tsx
-
-echo "== negative path: rule 17.6, the design-system a11y rules reject an inaccessible component =="
-# The flagship: a clickable div (no role, no keyboard path) plus an image with no alt.
-# next/core-web-vitals' jsx-a11y subset does not error on the clickable div; the explicit
-# design-system rules do. Proves a11y is machine-enforced, not just doctrine.
-cat > src/components/atoms/inaccessible.tsx <<'EOF'
-import type { ReactNode } from 'react';
-
-export type InaccessibleProps = { readonly onActivate: () => void; readonly src: string };
-
-export const Inaccessible = ({ onActivate, src }: InaccessibleProps): ReactNode => (
-  <div className="cursor-pointer" onClick={onActivate}>
-    <img src={src} />
-  </div>
-);
-EOF
-a11y_hits=$(bunx eslint src/components/atoms/inaccessible.tsx 2>&1 | grep -c 'jsx-a11y/' || true)
-[ "${a11y_hits:-0}" -ge 2 ] && pass "rule 17.6 caught (${a11y_hits} jsx-a11y findings: clickable div, missing alt)" \
-  || { echo "expected >=2 'jsx-a11y/' findings, got ${a11y_hits:-0}"; fail "rule 17.6 a11y enforcement"; }
-rm src/components/atoms/inaccessible.tsx
+  env BUDGET_KB=0 bash "$SKILL/assets/check-bundle-size.sh" out
 
 echo "== the documented workspace: the root package.json, a static package and a server package =="
 # Every check above runs on a flat fixture; a real repository holds packages/<app> (2026-12-22). The
@@ -708,7 +728,7 @@ for pkg in 01-site 02-api; do
 done
 cp .gitignore .gitattributes "$WS/"
 for gate in check-package-json check-disciplines check-pii-channels check-io-deadlines check-data-lifecycle check-docs check-bundle-size; do
-  cp "$REPO_ROOT/skills/atelier/assets/$gate.sh" "$WS/scripts/"
+  cp "$SKILL/assets/$gate.sh" "$WS/scripts/"
 done
 mkdir -p "$WS/packages/01-site/src/lib/utils"
 extract_fence "$DOC" '## Root `package.json`' > "$WS/package.json"
@@ -724,6 +744,7 @@ site['dependencies']['winston'] = '^3.19.0'
 # the server deltas (nextjs-monorepo.md, Deltas to the skeleton)
 api = json.loads((ws / '02-api/package.json').read_text())
 api['name'] = 'api'
+api['dependencies']['winston'] = '^3.19.0'
 api['scripts']['build'] = 'bun next build'
 del api['devDependencies']['rimraf']
 (ws / '02-api/package.json').write_bytes((json.dumps(api, indent=2) + '\n').encode())
@@ -780,6 +801,42 @@ export const GET = async (_req: NextRequest, { params }: { params: Promise<{ id:
   return Response.json({ id: parsed.value });
 };
 EOF
+# The server app takes the logger port, not the client module: the adapter, its test and formatError
+# are the shipped files. The port and the fake are files in the standalone skill, printed in the main one.
+API="$WS/packages/02-api/src"
+mkdir -p "$API/use-cases/ports" "$API/infra" "$API/test-helpers" "$API/domain/utilities"
+cp "$SKILL"/assets/logger.ts "$SKILL"/assets/logger.test.ts "$API/infra/"
+cp "$SKILL"/assets/format-error.ts "$SKILL"/assets/format-error.test.ts "$API/domain/utilities/"
+if [ -f "$SKILL/assets/logger-port.ts" ]; then
+  cp "$SKILL/assets/logger-port.ts" "$API/use-cases/ports/logger.ts"
+  cp "$SKILL/assets/logger-fake.ts" "$API/test-helpers/logger-fake.ts"
+else
+  LOGGER_DOC="$SKILL/references/bun-typescript.md"
+  fence_of() { awk -v p="// $1:" '/^```/ { if (on) exit; next } index($0, p) == 1 { on = 1 } on { print }' "$LOGGER_DOC"; }
+  fence_of src/use-cases/ports/logger.ts > "$API/use-cases/ports/logger.ts"
+  fence_of src/test-helpers/logger-fake.ts > "$API/test-helpers/logger-fake.ts"
+fi
+cat > "$API/use-cases/close-plan.ts" <<'EOF'
+import type { PlanId } from '../domain/plan-id.ts';
+import type { Logger } from './ports/logger.ts';
+
+export const createClosePlan = (deps: { readonly logger: Logger }) => (id: PlanId) => {
+  deps.logger.info('plan.closed', { planId: id });
+};
+EOF
+cat > "$API/use-cases/close-plan.test.ts" <<'EOF'
+import { expect, test } from 'bun:test';
+import { parsePlanId } from '../domain/plan-id.ts';
+import { createLoggerFake } from '../test-helpers/logger-fake.ts';
+import { createClosePlan } from './close-plan.ts';
+
+test('closing a plan leaves a trace with its id', () => {
+  const logger = createLoggerFake();
+  const parsed = parsePlanId('plan-7');
+  if (parsed.ok) createClosePlan({ logger })(parsed.value);
+  expect(logger.calls).toMatchObject([{ level: 'info', event: 'plan.closed', meta: { planId: 'plan-7' } }]);
+});
+EOF
 printf '# ws\n\n## Verify\n\n```bash\nbun run --filter site typecheck\n```\n' > README.md
 git init -q && git config user.name 'atelier-smoke' && git config user.email 'atelier@example.invalid' && git config gc.auto 0
 expect_ok "workspace: bun install" bun install
@@ -791,7 +848,7 @@ expect_ok "workspace: the static export and the server app build" env NODE_ENV=p
 expect_ok "workspace: the server package builds its route and exports nothing" bash -c 'test -d packages/02-api/.next/server/app/api/plans && test ! -d packages/02-api/out'
 ws_bundle_step() { # the CI step's own text over the real builds, $1 the budget
   local step
-  step=$(awk '/- name: bundle budget per package/{f=1; next} f && /- name:/{exit} f && !/run: \|/' "$REPO_ROOT/skills/atelier/assets/ci-next.yml" | sed 's/^          //')
+  step=$(awk '/- name: bundle budget per package/{f=1; next} f && /- name:/{exit} f && !/run: \|/' "$SKILL/assets/ci-next.yml" | sed 's/^          //')
   BUDGET_KB="$1" bash -e -c "$step" >"$LOG.bundle" 2>&1
 }
 if ws_bundle_step 2000 && [ "$(grep -c 'within budget' "$LOG.bundle")" -eq 2 ]; then pass "workspace: the CI bundle step budgets both packages"
