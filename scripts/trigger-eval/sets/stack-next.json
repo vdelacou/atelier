@@ -1,0 +1,46 @@
+[
+  {
+    "query": "the orders page fetches in the page and shows nothing when the api is down. can you clean that up?",
+    "should_trigger": true,
+    "expected_skill": "atelier-next"
+  },
+  {
+    "query": "any user can read the orders of anybody else through /api/orders. fix that",
+    "should_trigger": true,
+    "expected_skill": "atelier-next"
+  },
+  {
+    "query": "add a cancel button on the orders page, with a server action, only when the order is not shipped yet",
+    "should_trigger": true,
+    "expected_skill": "atelier-next"
+  },
+  {
+    "query": "how should i test the route handlers? there are no tests today",
+    "should_trigger": true,
+    "expected_skill": "atelier-next"
+  },
+  {
+    "query": "add a french version of the site, with its own urls and page titles",
+    "should_trigger": true,
+    "expected_skill": "atelier-next"
+  },
+  {
+    "query": "next build fails since i imported node:fs in a client component, fix it",
+    "should_trigger": true,
+    "expected_skill": "atelier-next"
+  },
+  {
+    "query": "the action button needs a danger look and a loading state",
+    "should_trigger": true,
+    "expected_skill": "atelier-next"
+  },
+  {
+    "query": "review me before i commit, i changed the orders page and one route",
+    "should_trigger": true,
+    "expected_skill": "atelier-review-me"
+  },
+  {
+    "query": "what is the capital of australia?",
+    "should_trigger": false
+  }
+]

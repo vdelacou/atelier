@@ -1,0 +1,26 @@
+{
+  "name": "orders-portal",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun next dev",
+    "build": "bun next build",
+    "start": "bun next start",
+    "test": "bun test --randomize",
+    "lint": "eslint --max-warnings=0",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "next": "16.5.1",
+    "react": "19.2.3",
+    "react-dom": "19.2.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.18",
+    "@types/bun": "^1.2.0",
+    "@types/react": "^19.2.7",
+    "eslint": "^9.39.2",
+    "eslint-config-next": "16.5.1",
+    "tailwindcss": "^4.1.18"
+  }
+}

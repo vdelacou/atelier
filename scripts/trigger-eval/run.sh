@@ -6,7 +6,7 @@
 #
 #   set      : a JSON file in scripts/trigger-eval/sets/ (or a path)
 #   skill-dir: e.g. skills/atelier
-#   fixture  : probe-root | probe-root-java | probe-root-vue | probe-root-react | probe-root-spring | probe-root-empty | probe-root-journal (default probe-root)
+#   fixture  : probe-root | probe-root-java | probe-root-vue | probe-root-react | probe-root-next | probe-root-spring | probe-root-empty | probe-root-journal (default probe-root)
 #   runs     : runs per query (default 3; use 5 for a tighter read)
 #
 # Results land in skills/atelier-workspace/trigger-eval-<date>/ (gitignored).
