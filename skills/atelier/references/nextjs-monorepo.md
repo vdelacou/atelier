@@ -665,8 +665,8 @@ gate 2 over every manifest (`scripts/check-package-json.sh`, rules 5 and 19), gi
 history, the discipline wrapper over the whole tree (`--all`), then
 `bun run --filter '*' test`, `lint`, `typecheck` and `build`, the README's Verify block
 (`scripts/check-docs.sh`), and the bundle budget on each
-package's client chunks, `packages/*/.next/static/chunks`, which a static export and a server build
-both write (`scripts/check-bundle-size.sh`, `BUDGET_KB` in the workflow's `env`, canon 17.7).
+package's client chunks, `packages/*/.next/static/chunks` (`.next/static/chunks` for an app at the
+root), which a static export and a server build both write (`scripts/check-bundle-size.sh`, `BUDGET_KB` in the workflow's `env`, canon 17.7).
 No coverage or mutation step: this variant has neither gate (SKILL.md, What applies where).
 
 The dependency CVE watchdog is the Bun variant's `assets/audit.yml`, copied as is: `bun audit` at the

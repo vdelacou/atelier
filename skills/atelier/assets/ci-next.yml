@@ -76,11 +76,12 @@ jobs:
       - name: bundle budget per package (canon 17.7)
         run: |
           # The client chunks, which a static export and a server build both write; until 2026-12-22 this
-          # read packages/*/out, so every server package failed. Nothing checked fails the step.
+          # read packages/*/out, so every server package failed. An app at the repository root counts too
+          # (2026-12-24). Nothing checked fails the step.
           checked=0
-          for chunks in packages/*/.next/static/chunks; do
+          for chunks in .next/static/chunks packages/*/.next/static/chunks; do
             [ -d "$chunks" ] || continue
             bash scripts/check-bundle-size.sh "$chunks"
             checked=$((checked + 1))
           done
-          [ "$checked" -gt 0 ] || { echo "bundle budget: no packages/*/.next/static/chunks after the build, so nothing was checked (the layout is packages/<app>, references/nextjs-monorepo.md)" >&2; exit 1; }
+          [ "$checked" -gt 0 ] || { echo "bundle budget: no .next/static/chunks after the build, at the root or in packages/*, so nothing was checked (references/nextjs-monorepo.md)" >&2; exit 1; }
