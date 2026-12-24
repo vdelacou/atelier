@@ -1,6 +1,6 @@
 ---
 name: atelier
-description: Senior-engineer coding standard for Bun/TypeScript, Next.js, and Java (Quarkus) repos. Enforces strict TDD (primary-port SUT, hand-written fakes, no mocks), Clean Architecture (`src/{domain,use-cases,infra,presenter,composition}`), `Result<T, E>` at IO boundaries, branded types at trust boundaries, Bun-only or Maven toolchains (no `class`/`function` declaration/`interface`/`console.*` in TS), Atomic Design, a logic-free design system (no Tailwind in app code), and production disciplines covering privacy (no PII in logs/URLs), tenant isolation, IO deadlines, soft-delete, expand-contract migrations, optimistic locking, observability, AI ports with evals, delivery, accessibility. Use for ANY code task in a Bun, Next.js, or Java repo, covering writing, scaffolding, testing, refactoring, review, React components, APIs, persistence, debugging, security. Consult even when conventions are not mentioned; rules are non-negotiable; violations are rewritten.
+description: Senior-engineer coding standard for Bun/TypeScript, Next.js, and Java (Quarkus) repos. Enforces strict TDD (primary-port SUT, hand-written fakes, no mocks), Clean Architecture (`src/{domain,use-cases,infra,presenter,composition}`), `Result<T, E>` at IO boundaries, branded types at trust boundaries, Bun-only or Maven toolchains (no `class`/`function` declaration/`interface`/`console.*` in TS), Atomic Design, a logic-free design system (no Tailwind in app code), and production disciplines covering privacy (no PII in logs/URLs), tenant isolation, IO deadlines, soft-delete, expand-contract migrations, optimistic locking, observability, AI ports with evals, delivery, accessibility. Use for ANY code task in a Bun, Next.js, or Java repo, covering writing, scaffolding, testing, refactoring, review, React components, APIs, persistence, debugging, security. Consult even when conventions are not mentioned; rules are non-negotiable; violations are rewritten. NEVER in Vue, plain React (Vite) or Spring repos, even on Bun.
 ---
 
 # Atelier
@@ -106,7 +106,7 @@ Beyond how code is written, what production-grade code must also carry. Each ref
 
 **Java (Quarkus) repo** (`references/java-quarkus.md`) if `pom.xml` with sources under `src/main/java/**` (Maven only: every Java gate is a Maven plugin or reads the pom, so a Gradle build is out of scope). The hard rules apply as translated by that reference's table (records and sealed types instead of the class ban, interfaces as ports, no Mockito, `./mvnw` only, JaCoCo and PIT for the gates); rules 21-22 do not apply.
 
-If the repo is brand-new, ask which variant the user wants before scaffolding.
+If the repo is brand-new, ask which variant the user wants before scaffolding. A Vue, plain React (Vite) or Spring Boot repo is none of these variants: `atelier-vue`, `atelier-react`, `atelier-spring` and the two Storybook skills each ship as their own zip, and that skill governs the repo alone.
 
 ### What applies where
 
