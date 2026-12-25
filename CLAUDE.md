@@ -30,7 +30,7 @@ tree. What binds work HERE is the authoring and process discipline below.
   `stacks/packages.json` names the shared files each needs and `scripts/build-skill-zips.py` builds
   `dist/<skill>.zip`, the only thing a developer installs. `scripts/smoke-test-{vue,react,spring}.sh`,
   `smoke-test-next.sh atelier-next` and `smoke-test-storybook.sh vue|react` install from it. `atelier-next`
-  carries `nextjs-monorepo.md`, the one source of the Next.js rules, which `atelier` keeps too. `stacks/storybook/` is no skill: the files both
+  carries `nextjs-monorepo.md`, the one source of the Next.js rules, which `atelier` keeps too. `stacks/_shared-storybook/` is no skill: the files both
   Storybook skills share, which `extends` in the manifest lays down with those of their framework.
 - `scripts/` holds the harnesses: three `smoke-test*.sh` (Bun/Next/Java, CI jobs, each proving the
   gates pass AND block their target violation), and four evals that run locally, never in CI (only
